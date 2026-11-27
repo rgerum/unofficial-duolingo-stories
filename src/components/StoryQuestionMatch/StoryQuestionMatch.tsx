@@ -15,6 +15,9 @@ interface Word {
   value: string;
   state: WordState;
   index: number;
+  /** Stable, so the focused word stays the same element. */
+  id: string;
+  /** Changes on each wrong pick, to restart the wrong animation. */
   key: string;
 }
 
@@ -102,8 +105,8 @@ function applySelection(currentState: State, action: Action): SelectionResult {
           newSelectedWord.state = "right";
           outcome = "right";
           draftState.lastMatched = [null, null];
-          draftState.lastMatched[action.listIndex] = newSelectedWord.key;
-          draftState.lastMatched[[1, 0][action.listIndex]] = selectedWord.key;
+          draftState.lastMatched[action.listIndex] = newSelectedWord.id;
+          draftState.lastMatched[[1, 0][action.listIndex]] = selectedWord.id;
         }
         // if the words do not match
         else {
@@ -167,12 +170,14 @@ function StoryQuestionMatch({
           value: e.phrase,
           state: "idle" as const,
           index: i,
+          id: `left-${i}`,
           key: `left-${i}`,
         })),
         element.fallbackHints.map((e, i) => ({
           value: e.translation,
           state: "idle" as const,
           index: i,
+          id: `right-${i}`,
           key: `right-${i}`,
         })),
       ],
@@ -315,7 +320,7 @@ function StoryQuestionMatch({
               // The picked word, or else the one this list last matched, so
               // a finished pair reads as taken instead of as nothing picked.
               value={
-                list.find((word) => word.state === "selected")?.key ??
+                list.find((word) => word.state === "selected")?.id ??
                 state.lastMatched?.[listIndex] ??
                 null
               }
@@ -327,7 +332,7 @@ function StoryQuestionMatch({
                 const wordIndex = list.findIndex((word) =>
                   value === null
                     ? word.state === "selected"
-                    : word.key === value,
+                    : word.id === value,
                 );
                 if (wordIndex !== -1) selectWord(listIndex, wordIndex);
               }}
@@ -342,7 +347,7 @@ function StoryQuestionMatch({
                     status: word.state,
                     compact,
                     className: cn(
-                      "m-0 w-full cursor-pointer text-center outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-[var(--link-blue)] data-disabled:cursor-default",
+                      "m-0 block w-full text-center",
                       compact && "min-w-0",
                     ),
                     innerClassName: cn(
@@ -352,17 +357,24 @@ function StoryQuestionMatch({
                   });
                 return (
                   <ListboxItem
-                    key={word.key}
-                    value={word.key}
+                    key={word.id}
+                    value={word.id}
                     label={word.value}
                     disabled={word.state === "right"}
                     aria-keyshortcuts={
                       wordIndex < 10 ? String((wordIndex + 1) % 10) : undefined
                     }
                     data-status={word.state}
-                    className={outerClassName}
+                    className={cn(
+                      "block w-full cursor-pointer rounded-[14px] outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-[var(--link-blue)] data-disabled:cursor-default",
+                      compact && "min-w-0",
+                    )}
                   >
-                    <span className={innerSpanClassName}>{word.value}</span>
+                    {/* Keyed by the animation key: a new one restarts the
+                        wrong animation without replacing the focused item. */}
+                    <span key={word.key} className={outerClassName}>
+                      <span className={innerSpanClassName}>{word.value}</span>
+                    </span>
                   </ListboxItem>
                 );
               })}
