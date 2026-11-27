@@ -22,6 +22,10 @@ import {
   docsWarningBoxClass,
 } from "@/components/Docs/docsClasses";
 
+// Reads params outside <Suspense>, which the dev-only instant-navigation check
+// flags. Opt out like the other blocking routes; it doesn't change rendering.
+export const instant = false;
+
 export async function generateStaticParams() {
   const data = await getDocsData();
 

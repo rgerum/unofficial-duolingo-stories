@@ -39,6 +39,7 @@ function StoryQuestionMultipleChoice({
   showTranslationsInline,
   compact = false,
   singleAnswerControl,
+  focusOnShow = false,
 }: {
   element: StoryElementMultipleChoice;
   active: boolean;
@@ -46,6 +47,9 @@ function StoryQuestionMultipleChoice({
   showTranslationsInline?: boolean;
   compact?: boolean;
   singleAnswerControl?: SingleAnswerControl;
+  /** Move focus to the first answer when the question shows, so arrow keys
+   * work right away instead of after tabbing past every hint in the story. */
+  focusOnShow?: boolean;
 }) {
   //const [done, setDone] = React.useState(false);
 
@@ -62,13 +66,22 @@ function StoryQuestionMultipleChoice({
   );
 
   const promptId = React.useId();
+  const answersRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!focusOnShow) return;
+    answersRef.current
+      ?.querySelector<HTMLElement>(
+        '[role="option"]:not([aria-disabled="true"])',
+      )
+      ?.focus({ preventScroll: true });
+  }, [focusOnShow]);
   const stateOf = (index: number) =>
     singleAnswerControl?.state ?? buttonState[index];
   const choose = (index: number) =>
     singleAnswerControl ? singleAnswerControl.select() : click(index);
 
   return (
-    <div className={element.lang}>
+    <div className={element.lang} ref={answersRef}>
       {/* Display the question if a question is there */}
       {element.question && (
         <div id={promptId}>

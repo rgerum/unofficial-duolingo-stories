@@ -74,6 +74,7 @@ function StoryChallengeMultipleChoice({
           <StoryQuestionMultipleChoice
             element={part_one}
             active={active}
+            focusOnShow={show_question && !settings.show_all}
             advance={() => {
               setButtonStatus("right");
             }}
@@ -109,6 +110,7 @@ function StoryChallengeMultipleChoice({
         <StoryQuestionMultipleChoice
           element={part_two}
           active={active}
+          focusOnShow={show_question && !settings.show_all}
           advance={() => {
             setButtonStatus("right");
           }}

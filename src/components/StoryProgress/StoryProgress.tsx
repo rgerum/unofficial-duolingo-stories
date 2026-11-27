@@ -537,6 +537,9 @@ function StoryProgress({
       if (
         event.key !== " " ||
         event.repeat ||
+        // A control already used this Space, like a focused answer choosing
+        // itself. Continuing too would skip the answer's feedback.
+        event.defaultPrevented ||
         isTypingTarget(event.target, { includeButtons: true })
       ) {
         return;

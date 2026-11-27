@@ -84,6 +84,7 @@ function StoryChallengeContinuation({
         <StoryQuestionMultipleChoice
           element={choice}
           active={active}
+          focusOnShow={active && !settings.show_all}
           advance={advance}
         />
       </FadeGlideIn>
