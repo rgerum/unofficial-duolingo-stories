@@ -68,7 +68,12 @@ function StoryChallengeArrange({
         hidden={hidden}
         disableScroll={settings.show_all}
       >
-        <StoryQuestionPrompt question={part_one.prompt} lang={part_one.lang} />
+        <div id={`${id}-prompt`}>
+          <StoryQuestionPrompt
+            question={part_one.prompt}
+            lang={part_one.lang}
+          />
+        </div>
       </FadeGlideIn>
       <FadeGlideIn
         key={`${id}-2`}
@@ -92,6 +97,8 @@ function StoryChallengeArrange({
           element={parts[2]}
           active={active}
           advance={advance}
+          labelledBy={`${id}-prompt`}
+          focusOnShow={active && !settings.show_all}
         />
       </FadeGlideIn>
     </>
