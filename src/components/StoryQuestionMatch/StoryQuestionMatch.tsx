@@ -247,6 +247,43 @@ function StoryQuestionMatch({
   // Which side holds which language depends on the story, so just number them.
   const columnNames = ["1", "2"];
 
+  // Left and Right move to the other column, to the word in the same row or
+  // the nearest one still open, since the columns sit side by side.
+  function moveToOtherColumn(event: React.KeyboardEvent<HTMLElement>) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    const columns = [
+      ...(columnsRef.current?.querySelectorAll<HTMLElement>(
+        '[role="listbox"]',
+      ) ?? []),
+    ];
+    const from = columns.findIndex((column) =>
+      column.contains(event.target as Node),
+    );
+    const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+    const step = (event.key === "ArrowRight") !== rtl ? 1 : -1;
+    const to = columns[from + step];
+    if (from === -1 || !to) return;
+    const fromOptions = [
+      ...columns[from].querySelectorAll<HTMLElement>('[role="option"]'),
+    ];
+    const row = fromOptions.findIndex((option) =>
+      option.contains(event.target as Node),
+    );
+    const options = [...to.querySelectorAll<HTMLElement>('[role="option"]')];
+    const open = (index: number) =>
+      options[index] && options[index].getAttribute("aria-disabled") !== "true";
+    let target: HTMLElement | undefined;
+    for (let distance = 0; distance < options.length && !target; distance++) {
+      if (open(row - distance)) target = options[row - distance];
+      else if (open(row + distance)) target = options[row + distance];
+    }
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+  }
+
   return (
     <div>
       <div id={promptId}>
@@ -273,6 +310,7 @@ function StoryQuestionMatch({
             <Listbox
               activation="manual"
               deselectable
+              onKeyDown={moveToOtherColumn}
               aria-labelledby={`${promptId} ${promptId}-${listIndex}`}
               // The picked word, or else the one this list last matched, so
               // a finished pair reads as taken instead of as nothing picked.
