@@ -120,7 +120,7 @@ function StoryQuestionMultipleChoice({
               disabled={state === "false" || state === "done"}
               aria-keyshortcuts={String(index + 1)}
               className={cn(
-                "flex cursor-pointer items-center rounded-[12px] outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--button-background)] data-disabled:cursor-default",
+                "flex cursor-pointer items-center rounded-[12px] outline-none focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-solid focus-visible:outline-[var(--link-blue)] data-disabled:cursor-default",
                 compact ? "my-1.5 gap-2" : "my-5 gap-[18px]",
                 (state === "false" || state === "done") &&
                   "text-[var(--color_disabled_color)]",
