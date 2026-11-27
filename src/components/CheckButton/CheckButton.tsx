@@ -10,7 +10,7 @@ function CheckButton({
   compact?: boolean;
 }) {
   const className = cn(
-    "relative h-[42px] min-w-10 select-none rounded-[9px] border-2 border-b-4 border-[var(--color_base_border)] bg-[var(--color_base_background)] text-[var(--color_base_color)]",
+    "relative block h-[42px] min-w-10 shrink-0 select-none rounded-[9px] border-2 border-b-4 border-[var(--color_base_border)] bg-[var(--color_base_background)] text-[var(--color_base_color)]",
     type === "done" &&
       "border-[var(--color_disabled_border-color)] border-b-2 bg-[var(--color_disabled_background)] text-[var(--color_disabled_color)]",
     type === "right" &&
@@ -21,7 +21,8 @@ function CheckButton({
   );
 
   return (
-    <button className={className} data-cy="button" type="button">
+    // Decorative: the answer around it is the control.
+    <span aria-hidden="true" className={className} data-cy="button">
       {type === "right" ? (
         <span
           aria-hidden="true"
@@ -52,7 +53,7 @@ function CheckButton({
           />
         </>
       ) : null}
-    </button>
+    </span>
   );
 }
 

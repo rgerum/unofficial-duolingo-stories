@@ -1,4 +1,5 @@
 import React from "react";
+import { announce } from "@ui-sdk/core";
 import Button from "@/components/ui/button";
 import { useLocalisation } from "../LocalisationProvider/LocalisationProviderContext";
 import { cn } from "@/lib/utils";
@@ -15,9 +16,25 @@ const footerBaseClassName =
 const widthWrapperBaseClassName =
   "mx-auto flex w-full max-w-[921px] items-center justify-end max-[500px]:[&_button]:w-full";
 
-function Message({ children }: { children: React.ReactNode }) {
+function Message({
+  children,
+  announceOnShow = false,
+}: {
+  children: React.ReactNode;
+  announceOnShow?: boolean;
+}) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  // Screen readers miss text that appears in a new element, so read the
+  // (localised) message out when it shows.
+  React.useEffect(() => {
+    const text = ref.current?.textContent?.trim();
+    if (announceOnShow && text) announce(text);
+  }, [announceOnShow]);
   return (
-    <div className="text-[calc(25/16*1rem)] font-bold text-[var(--footer-right-color)]">
+    <div
+      ref={ref}
+      className="text-[calc(25/16*1rem)] font-bold text-[var(--footer-right-color)]"
+    >
       {children}
     </div>
   );
@@ -199,7 +216,7 @@ function StoryFooter({
       >
         <div className="mr-auto flex items-center gap-4 max-[500px]:mr-0 max-[500px]:min-h-12 max-[500px]:w-full max-[500px]:justify-start">
           <Check />
-          <Message>
+          <Message announceOnShow>
             {localisation("story_correct") || "You are correct"}
           </Message>
         </div>
