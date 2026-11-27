@@ -64,7 +64,9 @@ function StoryChallengeSelectPhrases({
         hidden={hidden}
         disableScroll={settings.show_all}
       >
-        <StoryQuestionPrompt question={part_one.prompt} />
+        <div id={`${id}-prompt`}>
+          <StoryQuestionPrompt question={part_one.prompt} />
+        </div>
       </FadeGlideIn>
       <FadeGlideIn
         key={`${id}-2`}
@@ -88,6 +90,8 @@ function StoryChallengeSelectPhrases({
           element={parts[2]}
           active={active}
           advance={advance}
+          labelledBy={`${id}-prompt`}
+          focusOnShow={active && !settings.show_all}
         />
       </FadeGlideIn>
     </>

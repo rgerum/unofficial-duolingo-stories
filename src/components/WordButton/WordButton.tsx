@@ -1,20 +1,18 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 
-function WordButton({
+/** The word button's look, for parts that render their own element. */
+export function wordButtonClassNames({
   status,
-  children,
+  compact = false,
   className,
   innerClassName,
-  compact = false,
-  ...delegated
 }: {
   status: string | undefined;
-  children: React.ReactNode;
-  innerClassName?: string;
   compact?: boolean;
-} & React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  const isOff = status === "off";
+  className?: string;
+  innerClassName?: string;
+}) {
   const outerClassName = cn(
     "m-1 inline-block rounded-[14px] border-0 bg-[var(--color_base_border)] p-0 text-[19px] leading-[1.45] text-[var(--color_base_color)]",
     status === "off" &&
@@ -52,6 +50,29 @@ function WordButton({
     innerClassName,
   );
 
+  return { outerClassName, innerSpanClassName };
+}
+
+function WordButton({
+  status,
+  children,
+  className,
+  innerClassName,
+  compact = false,
+  ...delegated
+}: {
+  status: string | undefined;
+  children: React.ReactNode;
+  innerClassName?: string;
+  compact?: boolean;
+} & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  const isOff = status === "off";
+  const { outerClassName, innerSpanClassName } = wordButtonClassNames({
+    status,
+    compact,
+    className,
+    innerClassName,
+  });
   return (
     <button
       {...delegated}
