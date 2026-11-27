@@ -36,6 +36,7 @@ function StoryChallengeMatch({
         active={active}
         element={element}
         setDone={() => setButtonStatus("right")}
+        focusOnShow={active && !settings.show_all}
       />
     </FadeGlideIn>
   );
