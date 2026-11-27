@@ -101,10 +101,10 @@ function StoryFooter({
   const continueRef = React.useRef<HTMLButtonElement>(null);
 
   // After a keyboard answer, focus would stay on the answer, where Space and
-  // Enter belong to the answer list. Hand it to Continue instead.
+  // Enter belong to the answers. Hand it to Continue instead.
   React.useEffect(() => {
     if (buttonStatus !== "right") return;
-    if (document.activeElement?.closest('[role="listbox"]')) {
+    if (document.activeElement?.closest('[role="listbox"], [role="toolbar"]')) {
       continueRef.current?.focus({ preventScroll: true });
     }
   }, [buttonStatus]);
