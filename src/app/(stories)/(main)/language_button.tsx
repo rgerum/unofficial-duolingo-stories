@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Flag from "@/components/ui/flag";
+import Flag, { flagNumber } from "@/components/ui/flag";
 
 export interface LandingCourseButtonData {
   id: number;
@@ -45,13 +45,7 @@ export default function LanguageButton({
     >
       <Flag
         iso={course.learningLanguage.short}
-        flag={
-          typeof course.learningLanguage.flag === "number"
-            ? course.learningLanguage.flag
-            : Number.isFinite(Number(course.learningLanguage.flag))
-              ? Number(course.learningLanguage.flag)
-              : undefined
-        }
+        flag={flagNumber(course.learningLanguage.flag)}
         flag_file={course.learningLanguage.flag_file ?? undefined}
         loading={eagerFlagImage ? "eager" : "lazy"}
       />

@@ -35,7 +35,10 @@ const landingCourseItemValidator = v.object({
 
 const landingGroupValidator = v.object({
   fromLanguageId: v.id("languages"),
+  fromLanguageShort: v.string(),
   fromLanguageName: v.string(),
+  fromLanguageFlag: v.optional(v.union(v.number(), v.string())),
+  fromLanguageFlagFile: v.optional(v.string()),
   labels: v.object({
     storiesFor: v.string(),
     nStoriesTemplate: v.string(),
@@ -43,11 +46,24 @@ const landingGroupValidator = v.object({
   courses: v.array(landingCourseItemValidator),
 });
 
+// Page-level text for the source-language filter. Like `stories_for`, each
+// string comes from the `localizations` table and falls back to English, so
+// wording and translations live in data rather than in the component.
+const landingCopyValidator = v.object({
+  allSpeakers: v.string(),
+  filterBySpeakerLanguage: v.string(),
+  noCourses: v.string(),
+  noCoursesForQuery: v.string(),
+  noCoursesAmongSpeakers: v.string(),
+  noCoursesForQueryAmongSpeakers: v.string(),
+});
+
 const landingPageDataValidator = v.object({
   stats: v.object({
     courseCount: v.number(),
     storyCount: v.number(),
   }),
+  copy: landingCopyValidator,
   groups: v.array(landingGroupValidator),
 });
 
@@ -66,7 +82,10 @@ type LandingCourseItem = {
 
 type LandingGroup = {
   fromLanguageId: Id<"languages">;
+  fromLanguageShort: string;
   fromLanguageName: string;
+  fromLanguageFlag: number | string | undefined;
+  fromLanguageFlagFile: string | undefined;
   labels: {
     storiesFor: string;
     nStoriesTemplate: string;
@@ -213,6 +232,26 @@ export const getPublicLandingPageData = query({
       englishLocalization.set(row.tag, row.text);
     }
 
+    // The filter is one control for the whole page, so its copy follows the
+    // page's UI language (English, as elsewhere in the homepage chrome)
+    // instead of a single group's language.
+    const copy = {
+      allSpeakers: englishLocalization.get("all_speakers") ?? "All speakers",
+      filterBySpeakerLanguage:
+        englishLocalization.get("filter_by_speaker_language") ??
+        "Filter stories by speaker language",
+      noCourses: englishLocalization.get("no_courses") ?? "No courses found.",
+      noCoursesForQuery:
+        englishLocalization.get("no_courses_for_query") ??
+        "No courses found for “$query”.",
+      noCoursesAmongSpeakers:
+        englishLocalization.get("no_courses_among_speakers") ??
+        "No courses found among $speaker speakers.",
+      noCoursesForQueryAmongSpeakers:
+        englishLocalization.get("no_courses_for_query_among_speakers") ??
+        "No courses found for “$query” among $speaker speakers.",
+    };
+
     const fromLanguageIds = Array.from(
       new Set(courses.map((course) => course.fromLanguageId)),
     );
@@ -299,7 +338,10 @@ export const getPublicLandingPageData = query({
 
         return {
           fromLanguageId,
+          fromLanguageShort: fromLanguage.short,
           fromLanguageName: fromLanguage.name,
+          fromLanguageFlag: fromLanguage.flag,
+          fromLanguageFlagFile: fromLanguage.flag_file,
           labels: {
             storiesFor: localization?.get("stories_for") ?? "Stories for",
             nStoriesTemplate:
@@ -325,6 +367,7 @@ export const getPublicLandingPageData = query({
         ),
         storyCount,
       },
+      copy,
       groups,
     };
   },
