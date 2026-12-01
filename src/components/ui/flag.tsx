@@ -3,6 +3,12 @@ import Image from "next/image";
 
 const squareCustomFlagFiles = new Set(["flag_gsw.svg"]);
 
+/** A flag index from data that stores it as a number or a numeric string. */
+export function flagNumber(flag: number | string | null | undefined) {
+  const value = typeof flag === "number" ? flag : Number(flag);
+  return Number.isFinite(value) ? value : undefined;
+}
+
 export default function Flag(props: {
   width?: number | undefined;
   height?: number | undefined;
