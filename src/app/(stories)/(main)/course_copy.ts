@@ -11,6 +11,16 @@ export type CourseFilterCopy = {
   noCoursesForQueryAmongSpeakers: string;
 };
 
+export const DEFAULT_COURSE_FILTER_COPY: CourseFilterCopy = {
+  allSpeakers: "All speakers",
+  filterBySpeakerLanguage: "Filter stories by speaker language",
+  noCourses: "No courses found.",
+  noCoursesForQuery: "No courses found for “$query”.",
+  noCoursesAmongSpeakers: "No courses found among $speaker speakers.",
+  noCoursesForQueryAmongSpeakers:
+    "No courses found for “$query” among $speaker speakers.",
+};
+
 /** Fills `$name` placeholders, the same way `n_stories` fills `$count`. */
 export function fillCopy(template: string, values: Record<string, string>) {
   return template.replace(
