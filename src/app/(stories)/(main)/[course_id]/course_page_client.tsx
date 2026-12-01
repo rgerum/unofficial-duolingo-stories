@@ -6,27 +6,21 @@ import { Preloaded, usePreloadedQuery, useQuery } from "convex/react";
 import Header from "../header";
 import StoryButton from "./story_button";
 import get_localisation_func from "@/lib/get_localisation_func";
-import ContributorList from "@/components/ContributorList";
+import ContributorList, {
+  ContributorAvatar,
+} from "@/components/ContributorList";
 import Switch from "@/components/ui/switch";
 import { hasNoAudioCourseTag } from "@/lib/course-tags";
 import CourseInterestCard from "./course_interest_card";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
-import { cn } from "@/lib/utils";
 
-const setTitleClassName =
-  "col-[1/-1] w-full overflow-x-hidden text-center text-[calc(27/16*1rem)] font-bold flex before:flex-1 after:flex-1 items-center before:relative before:right-4 before:-ml-1/2 before:inline-block before:h-[2px] before:w-1/2 before:align-middle before:bg-[var(--overview-hr)] before:content-[''] after:relative after:left-4 after:-mr-1/2 after:inline-block after:h-[2px] after:w-1/2 after:align-middle after:bg-[var(--overview-hr)] after:content-[''] max-[480px]:text-[calc(22/16*1rem)]";
-
-function SetTitle({
-  children,
-  as: Tag = "div",
-  className,
-}: {
-  children: React.ReactNode;
-  as?: "div" | "summary";
-  className?: string;
-}) {
-  return <Tag className={cn(setTitleClassName, className)}>{children}</Tag>;
+function SetTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="col-[1/-1] w-full overflow-x-hidden text-center text-[calc(27/16*1rem)] font-bold flex before:flex-1 after:flex-1 items-center before:relative before:right-4 before:-ml-1/2 before:inline-block before:h-[2px] before:w-1/2 before:align-middle before:bg-[var(--overview-hr)] before:content-[''] after:relative after:left-4 after:-mr-1/2 after:inline-block after:h-[2px] after:w-1/2 after:align-middle after:bg-[var(--overview-hr)] after:content-[''] max-[480px]:text-[calc(22/16*1rem)]">
+      {children}
+    </div>
+  );
 }
 
 function SetGrid({
@@ -60,22 +54,23 @@ function About({ about }: { about: string }) {
   );
 }
 
+type CourseContributor = {
+  legacyUserId: number;
+  name: string;
+  image: string | null;
+  discordLinked: boolean;
+};
+
+const MAX_STACKED_AVATARS = 3;
+
 function Contributors({
   contributors,
   contributorsPast,
+  localization,
 }: {
-  contributors: Array<{
-    legacyUserId: number;
-    name: string;
-    image: string | null;
-    discordLinked: boolean;
-  }>;
-  contributorsPast: Array<{
-    legacyUserId: number;
-    name: string;
-    image: string | null;
-    discordLinked: boolean;
-  }>;
+  contributors: CourseContributor[];
+  contributorsPast: CourseContributor[];
+  localization: ReturnType<typeof get_localisation_func>;
 }) {
   const allContributors = [...contributors, ...contributorsPast].filter(
     (contributor, index, list) =>
@@ -87,19 +82,58 @@ function Contributors({
       ),
   );
 
-  if (allContributors.length === 0) return null;
+  const count = allContributors.length;
+  if (count === 0) return null;
 
-  // Collapsed by default so the story sets start on the first screen, which
-  // matters most on phones, where a course with a dozen contributors used to
-  // push the first story past the fold. The count keeps the credit visible.
+  // Show up to three faces; past that, two faces and a "+N" bubble so the
+  // stack never gets wider than three avatars.
+  const stacked =
+    count > MAX_STACKED_AVATARS
+      ? allContributors.slice(0, MAX_STACKED_AVATARS - 1)
+      : allContributors;
+  const hiddenCount = count - stacked.length;
+
+  // Names joined with commas and a "+N" overflow, so the line needs no
+  // language-specific "and" / "more".
+  const namedCount = count > MAX_STACKED_AVATARS ? 2 : count;
+  const names =
+    allContributors
+      .slice(0, namedCount)
+      .map((contributor) => contributor.name)
+      .join(", ") + (count > namedCount ? ` +${count - namedCount}` : "");
+
+  const heading =
+    count === 1
+      ? (localization("course_page_translator") ?? "Volunteer translator")
+      : (localization("course_page_translators", { $count: `${count}` }) ??
+        `${count} volunteer translators`);
+
+  // Collapsed by default so the story sets start on the first screen. The
+  // faces and the heading still tell learners that people translated this
+  // course; the full list opens in place.
   return (
-    <details className="group mx-auto max-w-[720px]">
-      <SetTitle
-        as="summary"
-        className="cursor-pointer list-none rounded-lg py-2 select-none hover:bg-[var(--body-background-faint)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-[var(--link-blue)] [&::-webkit-details-marker]:hidden"
-      >
-        <span className="whitespace-nowrap">
-          Contributors ({allContributors.length})
+    <details className="group mx-auto mb-6 max-w-[720px]">
+      <summary className="mx-auto flex w-fit max-w-full cursor-pointer list-none items-center gap-3 rounded-2xl py-1.5 pr-3 pl-1.5 select-none hover:bg-[var(--body-background-faint)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-[var(--link-blue)] [&::-webkit-details-marker]:hidden">
+        <span className="flex shrink-0" aria-hidden="true">
+          {stacked.map((contributor, index) => (
+            <ContributorAvatar
+              key={`${contributor.legacyUserId}-${contributor.name}`}
+              contributor={contributor}
+              size="sm"
+              className={`shadow-[0_0_0_2px_var(--body-background)] ${index > 0 ? "-ml-2.5" : ""}`}
+            />
+          ))}
+          {hiddenCount > 0 ? (
+            <span className="-ml-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--body-background-faint)] text-[12px] font-bold text-[var(--text-color-dim)] shadow-[0_0_0_2px_var(--body-background)]">
+              +{hiddenCount}
+            </span>
+          ) : null}
+        </span>
+        <span className="flex min-w-0 flex-col text-left leading-[1.3]">
+          <span className="truncate text-[15px] font-bold">{heading}</span>
+          <span className="truncate text-[14px] text-[var(--text-color-dim)]">
+            {names}
+          </span>
         </span>
         <svg
           aria-hidden="true"
@@ -108,14 +142,18 @@ function Contributors({
           stroke="currentColor"
           strokeLinecap="round"
           strokeLinejoin="round"
-          strokeWidth={2}
-          className="ml-2 h-4 w-4 shrink-0 text-[var(--title-color-dim)] transition-[rotate] group-open:rotate-180 motion-reduce:transition-none"
+          strokeWidth={2.4}
+          className="h-3.5 w-3.5 shrink-0 text-[var(--title-color-dim)] transition-[rotate] group-open:rotate-180 motion-reduce:transition-none"
         >
           <path d="M5 8l5 5 5-5" />
         </svg>
-      </SetTitle>
-      <div className="mt-4">
-        <ContributorList contributors={allContributors} size="md" />
+      </summary>
+      <div className="mt-3">
+        <ContributorList
+          contributors={allContributors}
+          size="md"
+          className="justify-center"
+        />
       </div>
     </details>
   );
@@ -258,6 +296,11 @@ export default function CoursePageClient({
         </p>
       </Header>
       <div>
+        <Contributors
+          contributors={course.contributors}
+          contributorsPast={course.contributors_past}
+          localization={localization}
+        />
         {showNoNativeWarning ? <NoNativeWarning /> : null}
         {!noAudioCourse ? (
           <div
@@ -289,10 +332,6 @@ export default function CoursePageClient({
           </div>
         ) : null}
         {course.about ? <About about={course.about} /> : null}
-        <Contributors
-          contributors={course.contributors}
-          contributorsPast={course.contributors_past}
-        />
         {isAdmin && course.stories.length > 0 ? (
           <div className="mx-auto mb-8 max-w-[720px] rounded-xl border border-[var(--overview-hr)] px-5 py-4">
             <h2 className="text-lg font-bold">Course vocabulary</h2>
