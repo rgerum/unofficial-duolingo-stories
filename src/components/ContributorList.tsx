@@ -49,12 +49,14 @@ function normalizeContributor(
   };
 }
 
-function ContributorAvatar({
+export function ContributorAvatar({
   contributor,
   size,
+  className = "",
 }: {
   contributor: ContributorProfile;
   size: "sm" | "md";
+  className?: string;
 }) {
   const [imageFailed, setImageFailed] = React.useState(false);
   const initial = contributor.name.trim().charAt(0).toUpperCase() || "?";
@@ -65,7 +67,7 @@ function ContributorAvatar({
 
   return (
     <div
-      className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--profile-background)] font-bold text-[var(--profile-text)] ${sizeClass}`}
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--profile-background)] font-bold text-[var(--profile-text)] ${sizeClass} ${className}`}
       aria-hidden="true"
     >
       {showImage ? (
@@ -91,11 +93,13 @@ export default function ContributorList({
   emptyLabel,
   size = "sm",
   muted = false,
+  className = "",
 }: {
   contributors: ContributorInput[];
   emptyLabel?: string;
   size?: "sm" | "md";
   muted?: boolean;
+  className?: string;
 }) {
   if (contributors.length === 0) {
     return emptyLabel ? (
@@ -108,7 +112,7 @@ export default function ContributorList({
   );
 
   return (
-    <ul className="m-0 flex list-none flex-wrap gap-3 p-0">
+    <ul className={`m-0 flex list-none flex-wrap gap-3 p-0 ${className}`}>
       {normalizedContributors.map((contributor, index) => (
         <li
           key={`${contributor.legacyUserId}-${contributor.name}-${index}`}
