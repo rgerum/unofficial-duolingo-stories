@@ -152,6 +152,7 @@ function StoryLineHints({
   hideRangesForChallenge,
   unhide,
   editorState,
+  focusableHints = true,
 }: {
   content: ContentWithHints;
   showHints?: boolean;
@@ -160,6 +161,9 @@ function StoryLineHints({
   hideRangesForChallenge?: { start: number; end: number }[];
   unhide?: number;
   editorState?: EditorStateType;
+  /** False inside a focusable control, like an answer option, where a hint's
+   * own tab stop would take Enter and Space away from the control. */
+  focusableHints?: boolean;
 }) {
   if (!content) return <>Empty</>;
   const visibleContent = showHints
@@ -311,7 +315,8 @@ function StoryLineHints({
       visibleContent.hints_pronunciation?.[hint.hintIndex];
     const has_any_hint = Boolean(hint_translation || hint_pronunciation);
     const has_translation_hint = Boolean(hint_translation);
-    const isInteractive = !is_hidden && !showTrans && has_translation_hint;
+    const isInteractive =
+      focusableHints && !is_hidden && !showTrans && has_translation_hint;
     const was_hidden_for_challenge = hideRangesForChallenge?.some((range) =>
       getOverlap(hint.rangeFrom, hint.rangeTo + 1, range.start, range.end),
     );

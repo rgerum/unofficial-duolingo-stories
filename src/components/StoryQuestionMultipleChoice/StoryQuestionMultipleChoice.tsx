@@ -139,6 +139,7 @@ function StoryQuestionMultipleChoice({
                   <StoryLineHints
                     content={answer}
                     showTranslationsInline={showTranslationsInline}
+                    focusableHints={false}
                   />
                 )}
               </div>

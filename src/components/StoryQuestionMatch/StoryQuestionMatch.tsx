@@ -361,9 +361,6 @@ function StoryQuestionMatch({
                     value={word.id}
                     label={word.value}
                     disabled={word.state === "right"}
-                    aria-keyshortcuts={
-                      wordIndex < 10 ? String((wordIndex + 1) % 10) : undefined
-                    }
                     data-status={word.state}
                     className={cn(
                       "block w-full cursor-pointer rounded-[14px] outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-[var(--link-blue)] data-disabled:cursor-default",
