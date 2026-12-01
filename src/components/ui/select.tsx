@@ -35,7 +35,7 @@ function SelectContent({
   return (
     <SelectContentPart
       className={mergeClassName(
-        `${popupTextReset} z-[1200] max-h-[min(70vh,420px)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-[15px] border border-[var(--header-border)] bg-[var(--body-background)] p-1 text-[var(--text-color)] shadow-[0_18px_38px_-22px_rgba(0,0,0,0.45)] outline-none`,
+        `${popupTextReset} z-[1200] max-h-[min(var(--available-height),420px)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-[15px] border border-[var(--header-border)] bg-[var(--body-background)] p-1 text-[var(--text-color)] shadow-[0_18px_38px_-22px_rgba(0,0,0,0.45)] outline-none`,
         className,
       )}
       {...props}

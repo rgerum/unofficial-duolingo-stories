@@ -25,15 +25,15 @@ function useShareableSourceLanguage() {
     useState<string>(ALL_SOURCE_LANGUAGES);
 
   useEffect(() => {
-    const fromUrl = sourceFromSearch(window.location.search);
-    if (fromUrl) setSourceLanguage(fromUrl);
-
-    // Moving through history, like back to a filtered link, re-applies it.
+    // Always sync from the URL, including back to "all": with Cache
+    // Components the homepage can keep its state across navigations, and this
+    // effect re-runs when it becomes visible again.
     const syncFromUrl = () => {
       setSourceLanguage(
-        sourceFromSearch(window.location.search) ?? ALL_SOURCE_LANGUAGES,
+        sourceFromSearch(window.location.search) || ALL_SOURCE_LANGUAGES,
       );
     };
+    syncFromUrl();
     window.addEventListener("popstate", syncFromUrl);
     return () => window.removeEventListener("popstate", syncFromUrl);
   }, []);
@@ -43,8 +43,10 @@ function useShareableSourceLanguage() {
 
     const search = searchWithSource(window.location.search, language);
     if (search === window.location.search) return;
+    // `null` state lets Next.js pick up the new URL; passing its own history
+    // state back would skip that sync.
     window.history.replaceState(
-      window.history.state,
+      null,
       "",
       `${window.location.pathname}${search}${window.location.hash}`,
     );
@@ -97,8 +99,9 @@ export default function CourseBrowser({
     () => getSourceLanguageOptions(groups),
     [groups],
   );
-  // A shared or hand-edited URL can name source languages the stories don't
-  // include.
+  // A shared or hand-edited URL can name a source language the data doesn't
+  // include (yet: a cached snapshot can predate a new course). Show "all" but
+  // leave the URL alone, so the filter applies once the live data has it.
   const selectedSource = sourceOptions.find(
     (option) => option.value === sourceLanguage,
   );
@@ -109,13 +112,6 @@ export default function CourseBrowser({
   });
   const trimmedQuery = query.trim();
   const selectedSourceLabel = selectedSource?.label;
-
-  // Drop links to source languages that disappeared from the data.
-  useEffect(() => {
-    if (activeSource !== sourceLanguage) {
-      selectSourceLanguage(ALL_SOURCE_LANGUAGES);
-    }
-  }, [activeSource, sourceLanguage, selectSourceLanguage]);
 
   return (
     <section aria-label="Courses" className="pb-6">
@@ -132,7 +128,7 @@ export default function CourseBrowser({
             placeholder="Search courses"
             aria-label="Search courses"
             autoComplete="off"
-            className="pl-12 text-[calc(18/16)*1rem]"
+            className="pl-12 text-[calc(18/16*1rem)]"
           />
         </div>
         {/* Wide enough for the selected source language, so long names like
