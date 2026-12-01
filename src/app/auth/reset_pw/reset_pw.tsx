@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useInput } from "@/lib/hooks";
 import Button from "@/components/ui/button";
 import Input from "@/components/ui/input";
+import { SpinnerBlue } from "@/components/ui/spinner";
 import { useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import {
@@ -21,11 +22,16 @@ export default function ResetPassword() {
   const [state, setState] = React.useState(0);
   const [error, setError] = React.useState("");
   const [message, setMessage] = React.useState("");
+  // Guards against a second submit (double click, Enter + click) while a
+  // request is in flight; a reset token can only be used once.
+  const submittingRef = React.useRef(false);
+  const isPending = state === 1;
 
   const [emailInput, emailInputSetValue] = useInput("");
   const [passwordInput, passwordInputSetValue] = useInput("");
 
   async function requestReset() {
+    if (submittingRef.current) return;
     const emailValidation = /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/;
     if (!emailValidation.test(emailInput)) {
       let msg = "Not a valid email, please try again.";
@@ -34,16 +40,24 @@ export default function ResetPassword() {
       return;
     }
 
+    submittingRef.current = true;
     setState(1);
     try {
-      await authClient.requestPasswordReset({
+      const { error: requestError } = await authClient.requestPasswordReset({
         email: emailInput,
         redirectTo: `${window.location.origin}/auth/reset_pw`,
       });
+      if (requestError) {
+        setState(-1);
+        setError(requestError.message || "An Error occurred.");
+        return;
+      }
     } catch (e) {
       setState(-1);
       setError("An Error occurred." + e);
       return;
+    } finally {
+      submittingRef.current = false;
     }
     setMessage(
       "If the account exists an email was sent out with a link to reset the password.",
@@ -52,21 +66,30 @@ export default function ResetPassword() {
   }
 
   async function resetPassword() {
-    if (!token) return;
+    if (!token || submittingRef.current) return;
     if (passwordInput.length < 8) {
       setError("Password must be at least 8 characters long.");
       setState(-1);
       return;
     }
+    submittingRef.current = true;
     setState(1);
-    const { error: resetError } = await authClient.resetPassword({
-      token,
-      newPassword: passwordInput,
-    });
-    if (resetError) {
-      setError(resetError.message || "An Error occurred.");
+    try {
+      const { error: resetError } = await authClient.resetPassword({
+        token,
+        newPassword: passwordInput,
+      });
+      if (resetError) {
+        setError(resetError.message || "An Error occurred.");
+        setState(-1);
+        return;
+      }
+    } catch (e) {
+      setError("An Error occurred." + e);
       setState(-1);
       return;
+    } finally {
+      submittingRef.current = false;
     }
     setState(2);
     setMessage("Your password has been changed. You can now log in.");
@@ -94,7 +117,10 @@ export default function ResetPassword() {
         </span>
       ) : (
         <form
-          action={token ? resetPassword : requestReset}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void (token ? resetPassword() : requestReset());
+          }}
           className="flex flex-col gap-2"
         >
           {token ? (
@@ -116,8 +142,14 @@ export default function ResetPassword() {
               placeholder="Email"
             />
           )}
-          <Button data-cy="submit" type="submit" variant="primary">
-            {state !== 1 ? (token ? "Set Password" : "Send Link") : "..."}
+          <Button
+            data-cy="submit"
+            type="submit"
+            variant="primary"
+            disabled={isPending}
+            aria-busy={isPending}
+          >
+            {isPending ? <SpinnerBlue /> : token ? "Set Password" : "Send Link"}
           </Button>
         </form>
       )}
