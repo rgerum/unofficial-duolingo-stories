@@ -283,6 +283,41 @@ Speaker414: [(Nej) (du har) (mange)].
   assert.equal(byRule(findings, "unmatched-bracket").length, 0);
 });
 
+test("warns when the POINT_TO_PHRASE answer appears again as an option", () => {
+  const findings = lint(`[POINT_TO_PHRASE]
+> Which word means "I"?
+Speaker414: (+Ik) (ben) (moe), (Ik) (werk).
+~ I am tired I work`);
+  const duplicate = byRule(findings, "point-to-phrase-duplicate-correct");
+  assert.equal(duplicate.length, 1);
+  assert.equal(duplicate[0].severity, "warning");
+  assert.match(duplicate[0].message, /"Ik"/);
+});
+
+test("doesn't flag POINT_TO_PHRASE options that only repeat a wrong word", () => {
+  const findings = lint(`[POINT_TO_PHRASE]
+> Which word means "tired"?
+Speaker414: (Ik) (ben) (+moe), (Ik) (werk).
+~ I am tired I work`);
+  assert.equal(byRule(findings, "point-to-phrase-duplicate-correct").length, 0);
+});
+
+test("only counts + right after ( as the right option, like the parser", () => {
+  const findings = lint(`[POINT_TO_PHRASE]
+> Which word means "I"?
+Speaker414: (ben) ( +Ik) (Ik).
+~ am I I`);
+  assert.equal(byRule(findings, "point-to-phrase-duplicate-correct").length, 0);
+});
+
+test("compares POINT_TO_PHRASE options ignoring case and ~ joins", () => {
+  const findings = lint(`[POINT_TO_PHRASE]
+> Which words mean "the keys"?
+Speaker414: (+las~llaves) (de) (Las~Llaves).
+~ the~keys of the~keys`);
+  assert.equal(byRule(findings, "point-to-phrase-duplicate-correct").length, 1);
+});
+
 test("flags POINT_TO_PHRASE without a (+...) correct option", () => {
   const findings = lint(`[POINT_TO_PHRASE]
 > Which word?

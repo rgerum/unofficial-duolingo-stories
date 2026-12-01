@@ -61,7 +61,9 @@ function StoryChallengeContinuation({
         hidden={hidden}
         disableScroll={settings.show_all}
       >
-        <StoryQuestionPrompt question={prompt.prompt} lang={prompt.lang} />
+        <div id={`${id}-prompt`}>
+          <StoryQuestionPrompt question={prompt.prompt} lang={prompt.lang} />
+        </div>
       </FadeGlideIn>
       <FadeGlideIn
         key={`${id}-2`}
@@ -84,6 +86,8 @@ function StoryChallengeContinuation({
         <StoryQuestionMultipleChoice
           element={choice}
           active={active}
+          focusOnShow={active && !settings.show_all}
+          labelledBy={`${id}-prompt`}
           advance={advance}
         />
       </FadeGlideIn>

@@ -344,6 +344,36 @@ function lintBlock(
             sourceLine: dataUnit.main.text,
           });
         }
+        // Only the marked position counts as right, so an identical option
+        // elsewhere in the line is marked wrong. Fine when context changes its
+        // meaning; otherwise learners can't tell which one is wanted.
+        const optionKey = (option: string) =>
+          option
+            .replace(/^\(\+?|\)$/g, "")
+            .replace(/~/g, " ")
+            .trim()
+            .toLowerCase();
+        const options = text.match(/\(([^)]*)\)/g) ?? [];
+        const correctOption = options.find((option) => option.startsWith("(+"));
+        if (
+          plus === 1 &&
+          correctOption &&
+          options.filter(
+            (option) => optionKey(option) === optionKey(correctOption),
+          ).length > 1
+        ) {
+          const word = correctOption
+            .replace(/^\(\+|\)$/g, "")
+            .replace(/~/g, " ")
+            .trim();
+          findings.push({
+            rule: "point-to-phrase-duplicate-correct",
+            severity: "warning",
+            message: `"${word}" is an option more than once, but only the one marked with + counts as right. If both mean the same here, remove the brackets from the other one.`,
+            lineNumber: dataUnit.main.lineno,
+            sourceLine: dataUnit.main.text,
+          });
+        }
       }
     }
   }

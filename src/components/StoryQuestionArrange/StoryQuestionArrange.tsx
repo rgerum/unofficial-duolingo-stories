@@ -1,5 +1,6 @@
 import React from "react";
-import WordButton from "../WordButton";
+import { wordButtonClassNames } from "../WordButton/WordButton";
+import { Toolbar, ToolbarButton } from "@ui-sdk/react/toolbar";
 import { StoryElement } from "@/components/editor/story/syntax_parser_types";
 import { playSoundEffect } from "@/lib/sound-effects";
 
@@ -18,46 +19,74 @@ function StoryQuestionArrange({
   active,
   advance,
   compact = false,
+  labelledBy,
+  focusOnShow = false,
 }: {
   element: StoryElement;
   active: boolean;
   advance: (i: number, done: boolean) => void;
   compact?: boolean;
+  /** The id of the prompt that names the words. */
+  labelledBy?: string;
+  /** Move focus to the first word when the question shows. */
+  focusOnShow?: boolean;
 }) {
   if (element.type !== "ARRANGE") throw new Error("not the right element");
   const characterPositions = element.characterPositions;
   if (characterPositions == undefined) throw new Error("not the right element");
-  const [done, setDone] = React.useState(false);
 
   let [buttonState, click] = useArrangeButtons(
     element.phraseOrder,
-    () => {}, //controls.right,
-    () => {}, //controls.wrong,
+    () => {},
+    () => {},
     (i) => {
-      setDone(true);
-      //if (!editor)
       advance(characterPositions[i], i === element.phraseOrder.length - 1);
     },
-    active, //active,
+    active,
   );
+  const wordsRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!focusOnShow) return;
+    wordsRef.current
+      ?.querySelector<HTMLElement>('button:not([aria-disabled="true"])')
+      ?.focus({ preventScroll: true });
+  }, [focusOnShow]);
 
   return (
-    <div style={{ textAlign: "center" }}>
-      <div>
-        {element.selectablePhrases.map((phrase, index) => (
-          <WordButton
+    // The words share one tab stop: arrow keys move between them, Space,
+    // Enter, a click or the number key taps one. Used words stay focusable
+    // but disabled, so focus isn't lost when one is used.
+    <Toolbar
+      ref={wordsRef}
+      {...(labelledBy
+        ? { "aria-labelledby": labelledBy }
+        : { "aria-label": "Words" })}
+      className="text-center outline-none"
+    >
+      {element.selectablePhrases.map((phrase, index) => {
+        const status = ["undefined", "off", "wrong"][buttonState[index]];
+        const { outerClassName, innerSpanClassName } = wordButtonClassNames({
+          status,
+          compact,
+          className:
+            "outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-[var(--link-blue)]",
+        });
+        return (
+          <ToolbarButton
             key={index}
             data-cy="arrange-button"
             data-index={element.phraseOrder[index]}
-            status={["undefined", "off", "wrong"][buttonState[index]]}
+            data-status={status}
+            disabled={status === "off"}
+            aria-keyshortcuts={String(index + 1)}
             onClick={() => click(index)}
-            compact={compact}
+            className={outerClassName}
           >
-            {phrase}
-          </WordButton>
-        ))}
-      </div>
-    </div>
+            <span className={innerSpanClassName}>{phrase}</span>
+          </ToolbarButton>
+        );
+      })}
+    </Toolbar>
   );
 }
 

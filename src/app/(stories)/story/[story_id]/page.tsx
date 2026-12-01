@@ -42,6 +42,10 @@ async function resolveStoryMeta(story_id: number) {
 // App Shell first, so notFound() and redirects keep their real status codes.
 export const ensureStatic = "navigation";
 
+// Reads params outside <Suspense>, which the dev-only instant-navigation check
+// flags. Opt out like the other blocking routes; it doesn't change rendering.
+export const instant = false;
+
 export async function generateStaticParams() {
   // Some public courses have no listed stories yet, so take the first one
   // that does. Usually that's the first course.

@@ -83,6 +83,7 @@ function StoryChallengePointToPhrase({
           active={active}
           element={parts[1]}
           advance={() => setButtonStatus("right")}
+          focusOnShow={show_question && !settings.show_all}
         />
       </FadeGlideIn>
     </>

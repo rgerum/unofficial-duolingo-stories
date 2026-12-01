@@ -152,6 +152,7 @@ function StoryLineHints({
   hideRangesForChallenge,
   unhide,
   editorState,
+  focusableHints = true,
 }: {
   content: ContentWithHints;
   showHints?: boolean;
@@ -160,6 +161,9 @@ function StoryLineHints({
   hideRangesForChallenge?: { start: number; end: number }[];
   unhide?: number;
   editorState?: EditorStateType;
+  /** False inside a focusable control, like an answer option, where a hint's
+   * own tab stop would take Enter and Space away from the control. */
+  focusableHints?: boolean;
 }) {
   if (!content) return <>Empty</>;
   const visibleContent = showHints
@@ -197,6 +201,11 @@ function StoryLineHints({
     if (start1 <= start2 && start2 < end1) return true;
     return start2 <= start1 && start1 < end2;
   }
+
+  // The hidden phrase stays in the page, invisible, so the blank keeps its
+  // width. Screen readers would still read it out, so it's hidden from them
+  // and they hear one "…" for the gap instead.
+  let gapPlaceholderAdded = false;
 
   function addWord2(start: number, end: number) {
     const was_hidden_for_challenge = hideRangesForChallenge?.some((range) =>
@@ -242,10 +251,19 @@ function StoryLineHints({
         data-revealed={
           was_hidden_for_challenge && !is_hidden ? true : undefined
         }
+        aria-hidden={is_hidden === true ? true : undefined}
       >
         {visibleContent.text.substring(start, end)}
       </span>,
     ];
+    if (is_hidden === true && !gapPlaceholderAdded) {
+      gapPlaceholderAdded = true;
+      returns.unshift(
+        <span key={`${start} gap`} className="sr-only">
+          …
+        </span>,
+      );
+    }
     if (visibleContent.text.substring(start, end).indexOf("\n") !== -1)
       returns.push(<br key={start + " " + end + " br"} />);
     // add the span and optionally add a line break
@@ -297,7 +315,8 @@ function StoryLineHints({
       visibleContent.hints_pronunciation?.[hint.hintIndex];
     const has_any_hint = Boolean(hint_translation || hint_pronunciation);
     const has_translation_hint = Boolean(hint_translation);
-    const isInteractive = !is_hidden && !showTrans && has_translation_hint;
+    const isInteractive =
+      focusableHints && !is_hidden && !showTrans && has_translation_hint;
     const was_hidden_for_challenge = hideRangesForChallenge?.some((range) =>
       getOverlap(hint.rangeFrom, hint.rangeTo + 1, range.start, range.end),
     );

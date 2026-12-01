@@ -1,6 +1,8 @@
 import React, { Fragment } from "react";
 import StoryQuestionPrompt from "../StoryQuestionPrompt";
-import WordButton from "../WordButton";
+import { wordButtonClassNames } from "../WordButton/WordButton";
+import { Toolbar, ToolbarButton } from "@ui-sdk/react/toolbar";
+import { cn } from "@/lib/utils";
 import { useChoiceButtons } from "@/hooks/use-choice-buttons.hook";
 import { StoryElement } from "@/components/editor/story/syntax_parser_types";
 
@@ -21,36 +23,17 @@ function StoryQuestionPointToPhrase({
   active,
   advance,
   compact = false,
+  focusOnShow = false,
 }: {
   element: StoryElement;
   active: boolean;
   advance: () => void;
   compact?: boolean;
+  /** Move focus to the first word when the question shows. */
+  focusOnShow?: boolean;
 }) {
   if (element.type !== "POINT_TO_PHRASE")
     throw new Error("not the right element");
-  //const controls = React.useContext(StoryContext);
-  //const editor = React.useContext(EditorContext);
-
-  //const [done, setDone] = React.useState(false);
-  //const active1 = progress === element.trackingProperties.line_index;
-  //const active2 = progress - 0.5 === element.trackingProperties.line_index;
-
-  //let hidden = !active2 ? styles_common.hidden : "";
-  /*
-  useEffect(() => {
-    if (active1) {
-      controls.setProgressStep(0.5);
-    }
-    if (active2) {
-      controls.setProgressStep(0.5);
-      if (!done) controls.block_next();
-    }
-  }, [active1, active2, done]);
-*/
-  // connect the editor functions
-  //let onClick;
-  //[hidden, onClick] = EditorHook(hidden, element.editor, editor);
 
   // find which parts of the text should be converted to buttons
   let button_indices: { [key: string]: number } = {};
@@ -62,49 +45,70 @@ function StoryQuestionPointToPhrase({
   let [buttonState, click] = useChoiceButtons(
     element.transcriptParts.length,
     element.correctAnswerIndex,
-    () => {
-      advance();
-      /*if (!editor) {
-        //props.setUnhide(props.element.trackingProperties.line_index);
-        controls.right();
-        setDone(true);
-      }*/
-    },
-    () => {}, //controls.wrong,
-    active, //active2 && !done,
+    advance,
+    () => {},
+    active,
   );
+  const promptId = React.useId();
+  const lineRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!focusOnShow) return;
+    lineRef.current
+      ?.querySelector<HTMLElement>('button:not([aria-disabled="true"])')
+      ?.focus({ preventScroll: true });
+  }, [focusOnShow]);
+
   return (
     <div>
       {/* display the question */}
-      <StoryQuestionPrompt
-        question={element.question}
-        lang={element.lang_question}
-      />
-      {/* display the text */}
-      <div className={element.lang}>
-        {element.transcriptParts.map((part, index) => (
-          <Fragment key={index}>
-            {
-              /* is the text selectable? */
-              part.selectable ? (
-                /* then display a button */
-                <WordButton
-                  status={buttonState[button_indices[index]]}
-                  data-cy="point-button"
-                  onClick={() => click(button_indices[index])}
-                  compact={compact}
-                >
-                  {part.text.replace(/\{.*?}/g, "")}
-                </WordButton>
-              ) : (
-                /* if it is not selectable just display the text */
-                <span>{part.text}</span>
-              )
-            }
-            {part.text.indexOf("\n") !== -1 ? <br /> : <></>}
-          </Fragment>
-        ))}
+      <div id={promptId}>
+        <StoryQuestionPrompt
+          question={element.question}
+          lang={element.lang_question}
+        />
       </div>
+      {/* The line, with its choosable words in one tab stop: arrow keys move
+          between them, Space, Enter, a click or the number key chooses. */}
+      <Toolbar
+        ref={lineRef}
+        aria-labelledby={promptId}
+        className={cn(element.lang, "outline-none")}
+      >
+        {element.transcriptParts.map((part, index) => {
+          if (!part.selectable)
+            return (
+              <Fragment key={index}>
+                <span>{part.text}</span>
+                {part.text.indexOf("\n") !== -1 ? <br /> : null}
+              </Fragment>
+            );
+          const buttonIndex = button_indices[index];
+          const state = buttonState[buttonIndex];
+          const { outerClassName, innerSpanClassName } = wordButtonClassNames({
+            status: state,
+            compact,
+            className:
+              "outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-[var(--link-blue)]",
+          });
+          return (
+            <Fragment key={index}>
+              <ToolbarButton
+                data-cy="point-button"
+                data-status={state}
+                disabled={state === "false" || state === "done"}
+                aria-keyshortcuts={String(buttonIndex + 1)}
+                onClick={() => click(buttonIndex)}
+                className={outerClassName}
+              >
+                <span className={innerSpanClassName}>
+                  {part.text.replace(/\{.*?}/g, "")}
+                </span>
+              </ToolbarButton>
+              {part.text.indexOf("\n") !== -1 ? <br /> : null}
+            </Fragment>
+          );
+        })}
+      </Toolbar>
     </div>
   );
 }
