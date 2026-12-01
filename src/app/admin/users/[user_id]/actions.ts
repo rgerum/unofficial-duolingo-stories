@@ -1,5 +1,6 @@
 "use server";
 
+import { randomInt } from "node:crypto";
 import { z } from "zod";
 import { fetchAuthMutation } from "@/lib/auth-server";
 import { api } from "@convex/_generated/api";
@@ -46,4 +47,33 @@ export async function setUserDeleteAction(input: unknown) {
     id: parsed.id,
   });
   return OkSchema.parse("ok");
+}
+
+const ResetPasswordInput = z.object({ id: z.number() });
+
+// Unambiguous characters only (no 0/O, 1/l/I) so the password can be read
+// aloud or retyped without mistakes. 16 chars from 55 symbols ≈ 92 bits.
+const PASSWORD_ALPHABET =
+  "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+
+function generateSecurePassword() {
+  const groups: string[] = [];
+  for (let g = 0; g < 4; g++) {
+    let group = "";
+    for (let i = 0; i < 4; i++) {
+      group += PASSWORD_ALPHABET[randomInt(PASSWORD_ALPHABET.length)];
+    }
+    groups.push(group);
+  }
+  return groups.join("-");
+}
+
+export async function resetUserPasswordAction(input: unknown) {
+  const parsed = ResetPasswordInput.parse(input);
+  const password = generateSecurePassword();
+  await fetchAuthMutation(api.adminData.setAdminUserPassword, {
+    id: parsed.id,
+    password,
+  });
+  return { password };
 }
