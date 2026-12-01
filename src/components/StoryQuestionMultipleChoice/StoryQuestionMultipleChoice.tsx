@@ -40,6 +40,7 @@ function StoryQuestionMultipleChoice({
   compact = false,
   singleAnswerControl,
   focusOnShow = false,
+  labelledBy,
 }: {
   element: StoryElementMultipleChoice;
   active: boolean;
@@ -50,6 +51,8 @@ function StoryQuestionMultipleChoice({
   /** Move focus to the first answer when the question shows, so arrow keys
    * work right away instead of after tabbing past every hint in the story. */
   focusOnShow?: boolean;
+  /** Id of a prompt shown outside this component that names the answers. */
+  labelledBy?: string;
 }) {
   //const [done, setDone] = React.useState(false);
 
@@ -97,7 +100,9 @@ function StoryQuestionMultipleChoice({
         activation="manual"
         {...(element.question
           ? { "aria-labelledby": promptId }
-          : { "aria-label": "Answers" })}
+          : labelledBy
+            ? { "aria-labelledby": labelledBy }
+            : { "aria-label": "Answers" })}
         value={
           stateOf(element.correctAnswerIndex) === "right"
             ? String(element.correctAnswerIndex)
