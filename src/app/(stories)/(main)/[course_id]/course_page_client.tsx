@@ -12,13 +12,21 @@ import { hasNoAudioCourseTag } from "@/lib/course-tags";
 import CourseInterestCard from "./course_interest_card";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
 
-function SetTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="col-[1/-1] w-full overflow-x-hidden text-center text-[calc(27/16*1rem)] font-bold flex before:flex-1 after:flex-1 items-center before:relative before:right-4 before:-ml-1/2 before:inline-block before:h-[2px] before:w-1/2 before:align-middle before:bg-[var(--overview-hr)] before:content-[''] after:relative after:left-4 after:-mr-1/2 after:inline-block after:h-[2px] after:w-1/2 after:align-middle after:bg-[var(--overview-hr)] after:content-[''] max-[480px]:text-[calc(22/16*1rem)]">
-      {children}
-    </div>
-  );
+const setTitleClassName =
+  "col-[1/-1] w-full overflow-x-hidden text-center text-[calc(27/16*1rem)] font-bold flex before:flex-1 after:flex-1 items-center before:relative before:right-4 before:-ml-1/2 before:inline-block before:h-[2px] before:w-1/2 before:align-middle before:bg-[var(--overview-hr)] before:content-[''] after:relative after:left-4 after:-mr-1/2 after:inline-block after:h-[2px] after:w-1/2 after:align-middle after:bg-[var(--overview-hr)] after:content-[''] max-[480px]:text-[calc(22/16*1rem)]";
+
+function SetTitle({
+  children,
+  as: Tag = "div",
+  className,
+}: {
+  children: React.ReactNode;
+  as?: "div" | "summary";
+  className?: string;
+}) {
+  return <Tag className={cn(setTitleClassName, className)}>{children}</Tag>;
 }
 
 function SetGrid({
@@ -81,13 +89,35 @@ function Contributors({
 
   if (allContributors.length === 0) return null;
 
+  // Collapsed by default so the story sets start on the first screen, which
+  // matters most on phones, where a course with a dozen contributors used to
+  // push the first story past the fold. The count keeps the credit visible.
   return (
-    <div className="mx-auto max-w-[720px]">
-      <SetTitle>Contributors</SetTitle>
+    <details className="group mx-auto max-w-[720px]">
+      <SetTitle
+        as="summary"
+        className="cursor-pointer list-none rounded-lg py-2 select-none hover:bg-[var(--body-background-faint)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-[var(--link-blue)] [&::-webkit-details-marker]:hidden"
+      >
+        <span className="whitespace-nowrap">
+          Contributors ({allContributors.length})
+        </span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          className="ml-2 h-4 w-4 shrink-0 text-[var(--title-color-dim)] transition-[rotate] group-open:rotate-180 motion-reduce:transition-none"
+        >
+          <path d="M5 8l5 5 5-5" />
+        </svg>
+      </SetTitle>
       <div className="mt-4">
         <ContributorList contributors={allContributors} size="md" />
       </div>
-    </div>
+    </details>
   );
 }
 
