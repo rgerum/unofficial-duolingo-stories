@@ -349,12 +349,12 @@ function lintBlock(
         // meaning; otherwise learners can't tell which one is wanted.
         const optionKey = (option: string) =>
           option
-            .replace(/^\(\s*\+?|\)$/g, "")
+            .replace(/^\(\+?|\)$/g, "")
             .replace(/~/g, " ")
             .trim()
             .toLowerCase();
         const options = text.match(/\(([^)]*)\)/g) ?? [];
-        const correctOption = options.find((option) => /^\(\s*\+/.test(option));
+        const correctOption = options.find((option) => option.startsWith("(+"));
         if (
           plus === 1 &&
           correctOption &&
@@ -363,7 +363,7 @@ function lintBlock(
           ).length > 1
         ) {
           const word = correctOption
-            .replace(/^\(\s*\+|\)$/g, "")
+            .replace(/^\(\+|\)$/g, "")
             .replace(/~/g, " ")
             .trim();
           findings.push({

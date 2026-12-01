@@ -302,6 +302,14 @@ Speaker414: (Ik) (ben) (+moe), (Ik) (werk).
   assert.equal(byRule(findings, "point-to-phrase-duplicate-correct").length, 0);
 });
 
+test("only counts + right after ( as the right option, like the parser", () => {
+  const findings = lint(`[POINT_TO_PHRASE]
+> Which word means "I"?
+Speaker414: (ben) ( +Ik) (Ik).
+~ am I I`);
+  assert.equal(byRule(findings, "point-to-phrase-duplicate-correct").length, 0);
+});
+
 test("compares POINT_TO_PHRASE options ignoring case and ~ joins", () => {
   const findings = lint(`[POINT_TO_PHRASE]
 > Which words mean "the keys"?
