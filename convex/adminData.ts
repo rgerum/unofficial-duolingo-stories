@@ -8,6 +8,7 @@ import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { Id as AuthId } from "./betterAuth/_generated/dataModel";
 import { components } from "./_generated/api";
+import { phpbbHash } from "./lib/phpbb";
 
 type AuthCtx = MutationCtx | QueryCtx;
 type AuthUserRow = {
@@ -523,6 +524,70 @@ export const setAdminUserDelete = mutation({
         model: "user",
         where: [{ field: "_id", value: user._id }],
       },
+    });
+    return null;
+  },
+});
+
+const MIN_ADMIN_RESET_PASSWORD_LENGTH = 12;
+
+export const setAdminUserPassword = mutation({
+  args: {
+    id: v.number(),
+    password: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    if (!(await isAdmin(ctx))) throw new Error("Not authorized");
+    if (args.password.length < MIN_ADMIN_RESET_PASSWORD_LENGTH) {
+      throw new Error("Password is too short");
+    }
+    const user = await findAuthUserByLegacyId(ctx, args.id);
+    if (!user?._id) throw new Error("User not found");
+
+    const now = Date.now();
+    const passwordHash = phpbbHash(args.password);
+    const account = (await ctx.runQuery(components.betterAuth.adapter.findOne, {
+      model: "account",
+      where: [
+        { field: "userId", value: user._id },
+        { field: "providerId", value: "credential" },
+      ],
+    })) as { _id: string } | null;
+
+    if (account?._id) {
+      await ctx.runMutation(components.betterAuth.adapter.updateOne, {
+        input: {
+          model: "account",
+          where: [{ field: "_id", value: account._id }],
+          update: { password: passwordHash, updatedAt: now },
+        },
+      });
+    } else {
+      // OAuth-only users get a credential account so they can sign in with
+      // their email/username and the new password.
+      await ctx.runMutation(components.betterAuth.adapter.create, {
+        input: {
+          model: "account",
+          data: {
+            accountId: user._id,
+            providerId: "credential",
+            password: passwordHash,
+            userId: user._id,
+            createdAt: now,
+            updatedAt: now,
+          },
+        },
+      });
+    }
+
+    // Sign the user out everywhere so the old password's sessions end.
+    await ctx.runMutation(components.betterAuth.adapter.deleteMany, {
+      input: {
+        model: "session",
+        where: [{ field: "userId", value: user._id }],
+      },
+      paginationOpts: { cursor: null, numItems: 1000 },
     });
     return null;
   },

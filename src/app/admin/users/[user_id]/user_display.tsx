@@ -15,6 +15,7 @@ import {
   setUserWriteAction,
   setUserDeleteAction,
 } from "./actions";
+import ResetPasswordDialog from "./reset_password_dialog";
 
 async function setUserActivated(data: {
   id: number;
@@ -122,6 +123,14 @@ export default function UserDisplay({ user }: { user: AdminUser }) {
           <div className={adminDetailLabelClass}>Admin</div>
           <div className="min-w-0 break-words">
             {userData.admin ? "Yes" : "No"}
+          </div>
+
+          <div className={adminDetailLabelClass}>Password</div>
+          <div className="min-w-0 break-words">
+            <ResetPasswordDialog
+              userId={userData.id}
+              userName={userData.name}
+            />
           </div>
 
           <div className={adminDetailLabelClass}>Discord</div>
