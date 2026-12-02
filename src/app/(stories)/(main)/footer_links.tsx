@@ -78,7 +78,7 @@ export default async function FooterLinks({}) {
         </div>
         <nav
           aria-label="Footer"
-          className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 text-[calc(15/16*1rem)] sm:grid-cols-3 lg:grid-cols-6 [&_ul]:opacity-70 [@media(pointer:coarse)]:[&_li_a]:leading-[calc(48/16*1rem)]"
+          className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 text-[calc(15/16*1rem)] sm:grid-cols-3 lg:grid-cols-6 [&_ul]:opacity-70"
         >
           {link_groups.map((group) => (
             <div key={group.title}>
