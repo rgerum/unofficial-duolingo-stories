@@ -62,7 +62,7 @@
     "lamejs": "^1.2.1",
     "lucide-react": "^1.76.0",
     "microsoft-cognitiveservices-speech-sdk": "^1.53.0",
-    "next": "^16.4.6",
+    "next": "^16.5.0",
     "next-mdx-remote": "^6.0.0",
     "posthog-js": "^1.453.0",
     "posthog-node": "^5.59.0",
