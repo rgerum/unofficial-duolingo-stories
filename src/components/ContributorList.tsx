@@ -93,13 +93,11 @@ export default function ContributorList({
   emptyLabel,
   size = "sm",
   muted = false,
-  className = "",
 }: {
   contributors: ContributorInput[];
   emptyLabel?: string;
   size?: "sm" | "md";
   muted?: boolean;
-  className?: string;
 }) {
   if (contributors.length === 0) {
     return emptyLabel ? (
@@ -112,7 +110,7 @@ export default function ContributorList({
   );
 
   return (
-    <ul className={`m-0 flex list-none flex-wrap gap-3 p-0 ${className}`}>
+    <ul className="m-0 flex list-none flex-wrap gap-3 p-0">
       {normalizedContributors.map((contributor, index) => (
         <li
           key={`${contributor.legacyUserId}-${contributor.name}-${index}`}
