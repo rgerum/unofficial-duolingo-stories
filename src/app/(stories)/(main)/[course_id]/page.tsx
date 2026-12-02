@@ -130,8 +130,7 @@ export default async function Page({
     })),
   };
 
-  // The from-language code marks the page chrome's language for crawlers;
-  // display:contents keeps the wrapper out of layout.
+  // The from-language code marks the page chrome's language for crawlers.
   const fromLanguageCode = course_id.split("-")[1];
 
   return (
@@ -144,7 +143,12 @@ export default async function Page({
           __html: JSON.stringify(structuredData).replaceAll("<", "\\u003c"),
         }}
       />
-      <div lang={fromLanguageCode} className="contents">
+      {/* This wrapper needs real boxes: Next's router measures it after a
+          navigation to decide whether to reset the scroll position, and a
+          `contents` element reports none, so opening a course from a scrolled
+          homepage kept that scroll offset. A flex column lays the page out
+          exactly like this element not being there. */}
+      <div lang={fromLanguageCode} className="flex w-full flex-col">
         <CoursePageClient
           course_id={course_id}
           preloadedCourse={preloadedCourse}
