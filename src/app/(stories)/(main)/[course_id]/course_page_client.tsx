@@ -62,15 +62,23 @@ type CourseContributor = {
 };
 
 const MAX_STACKED_AVATARS = 3;
+const DISCORD_INVITE_URL = "https://discord.gg/4NGVScARR3";
+
+/** True when a translation has exactly one non-empty `{link}` segment. */
+function hasSingleLink(text: string | undefined): boolean {
+  return !!text && /^[^{}]*\{[^{}]+\}[^{}]*$/.test(text);
+}
 
 function Contributors({
   contributors,
   contributorsPast,
   localization,
+  inviteTemplate,
 }: {
   contributors: CourseContributor[];
   contributorsPast: CourseContributor[];
   localization: ReturnType<typeof get_localisation_func>;
+  inviteTemplate: string | undefined;
 }) {
   const sameContributor = (a: CourseContributor, b: CourseContributor) =>
     a.legacyUserId === b.legacyUserId && a.name === b.name;
@@ -98,11 +106,11 @@ function Contributors({
   // Names joined with commas and a "+N" overflow, so the line needs no
   // language-specific "and" / "more".
   const namedCount = count > MAX_STACKED_AVATARS ? 2 : count;
-  const names =
-    allContributors
-      .slice(0, namedCount)
-      .map((contributor) => contributor.name)
-      .join(", ") + (count > namedCount ? ` +${count - namedCount}` : "");
+  const names = allContributors
+    .slice(0, namedCount)
+    .map((contributor) => contributor.name)
+    .join(", ");
+  const namesOverflow = count > namedCount ? `+${count - namedCount}` : null;
 
   const heading =
     count === 1
@@ -115,7 +123,7 @@ function Contributors({
   // course; the full list opens in place.
   return (
     <details className="group mx-auto mb-6 max-w-[720px]">
-      <summary className="mx-auto flex w-fit max-w-full cursor-pointer list-none items-center gap-3 rounded-2xl py-1.5 pr-3 pl-1.5 select-none hover:bg-[var(--body-background-faint)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-[var(--link-blue)] [&::-webkit-details-marker]:hidden">
+      <summary className="mx-auto flex w-fit max-w-full cursor-pointer list-none items-center gap-3 max-[360px]:gap-2 rounded-2xl py-1.5 pr-3 pl-1.5 select-none hover:bg-[var(--body-background-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-[var(--text-color)] [&::-webkit-details-marker]:hidden">
         <span className="flex shrink-0" aria-hidden="true">
           {stacked.map((contributor, index) => (
             <ContributorAvatar
@@ -132,9 +140,14 @@ function Contributors({
           ) : null}
         </span>
         <span className="flex min-w-0 flex-col text-left leading-[1.3]">
-          <span className="truncate text-[15px] font-bold">{heading}</span>
-          <span className="truncate text-[14px] text-[var(--text-color-dim)]">
-            {names}
+          <span className="truncate text-[15px] font-bold max-[360px]:text-[14px]">
+            {heading}
+          </span>
+          <span className="flex min-w-0 gap-1 text-[14px] text-[var(--text-color-dim)]">
+            <span className="truncate">{names}</span>
+            {namesOverflow ? (
+              <span className="shrink-0">{namesOverflow}</span>
+            ) : null}
           </span>
         </span>
         <svg
@@ -152,18 +165,16 @@ function Contributors({
       </summary>
       <div className="mt-3 rounded-2xl bg-[var(--body-background-faint)] p-4">
         <ContributorList contributors={allContributors} size="md" />
-        <p className="mt-4 border-t border-[var(--overview-hr)] pt-3 text-[14px] text-[var(--text-color-dim)] [&_a]:font-bold [&_a]:text-[var(--link-blue)]">
-          {localization("course_page_contributors_invite", {}, [
-            "https://discord.gg/4NGVScARR3",
-          ]) ?? (
+        <p className="mt-4 border-t border-[var(--overview-hr)] pt-3 text-[14px] text-[var(--text-color-dim)] [&_a]:font-bold [&_a]:text-[var(--text-color)] [&_a]:underline [&_a]:underline-offset-2">
+          {(hasSingleLink(inviteTemplate)
+            ? localization("course_page_contributors_invite", {}, [
+                DISCORD_INVITE_URL,
+              ])
+            : undefined) ?? (
             <>
               Every story here was translated and checked by volunteers. Want to
               help?{" "}
-              <a
-                href="https://discord.gg/4NGVScARR3"
-                target="_blank"
-                rel="noreferrer"
-              >
+              <a href={DISCORD_INVITE_URL} target="_blank" rel="noreferrer">
                 Join us on Discord
               </a>
             </>
@@ -309,6 +320,7 @@ export default function CoursePageClient({
           contributors={course.contributors}
           contributorsPast={course.contributors_past}
           localization={localization}
+          inviteTemplate={localizationMap.course_page_contributors_invite}
         />
         {showNoNativeWarning ? <NoNativeWarning /> : null}
         {!noAudioCourse ? (
