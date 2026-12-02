@@ -1,12 +1,72 @@
+import Image from "next/image";
 import Link from "next/link";
 import React from "react";
 import { APP_STORE_URL, PLAY_STORE_URL } from "@/lib/store_links";
 
+const link_groups = [
+  {
+    title: "Social",
+    links: [
+      { label: "Discord", href: "https://discord.gg/4NGVScARR3" },
+      { label: "Twitter", href: "https://twitter.com/DuostoriesNews" },
+      {
+        label: "Instagram",
+        href: "https://www.instagram.com/duostoriesproject/",
+      },
+    ],
+  },
+  {
+    title: "Explore",
+    links: [{ label: "Recently published", href: "/recent" }],
+  },
+  {
+    title: "Contribute",
+    links: [
+      {
+        label: "Contribute",
+        href: "https://opencollective.com/duostories/contribute",
+      },
+      { label: "Docs", href: "/docs" },
+    ],
+  },
+  {
+    title: "Legal",
+    links: [{ label: "Privacy Policy", href: "/privacy_policy" }],
+  },
+  {
+    title: "Open Source",
+    links: [
+      {
+        label: "Github Code",
+        href: "https://github.com/rgerum/unofficial-duolingo-stories",
+      },
+      {
+        label: "Github Content",
+        href: "https://github.com/rgerum/unofficial-duolingo-stories-content",
+      },
+    ],
+  },
+  {
+    title: "Apps",
+    links: [
+      { label: "Google Play", href: PLAY_STORE_URL },
+      { label: "App Store", href: APP_STORE_URL },
+    ],
+  },
+];
+
 export default async function FooterLinks({}) {
   return (
-    <>
-      <footer className="mt-auto">
-        <div className="mx-auto mt-[50px] flex w-full max-w-[1000px] justify-end px-4">
+    <footer className="mt-auto">
+      <div className="mx-auto mt-12 w-full max-w-[1000px] px-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <Image
+            src="/Duostories.svg"
+            alt="Duostories"
+            height={20}
+            width={120}
+            className="opacity-80"
+          />
           <Link
             href="https://opencollective.com/duostories/contribute"
             target="_blank"
@@ -16,93 +76,27 @@ export default async function FooterLinks({}) {
             Contribute to our collective
           </Link>
         </div>
-        <div className="mt-5 mb-3 border-t-2 border-[var(--overview-hr)]" />
-        <div className="mx-auto mb-5 grid w-full max-w-[1000px] grid-cols-[repeat(auto-fit,minmax(140px,1fr))] justify-around px-4 text-[calc(16/16*1rem)] opacity-60 [&_figcaption]:mb-0 [&_figcaption]:font-bold [&_li]:list-none [&_li]:before:content-['•_'] [&_ul]:m-0 [&_ul]:pl-0 [@media(pointer:coarse)]:[&_li_a]:leading-[calc(48/16*1rem)]">
-          <figure>
-            <figcaption>Social</figcaption>
-            <nav>
+        <nav
+          aria-label="Footer"
+          className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 text-[calc(15/16*1rem)] sm:grid-cols-3 lg:grid-cols-6 [&_ul]:opacity-70 [@media(pointer:coarse)]:[&_li_a]:leading-[calc(48/16*1rem)]"
+        >
+          {link_groups.map((group) => (
+            <div key={group.title}>
+              <div className="mb-2.5 text-[calc(11/16*1rem)] font-bold uppercase tracking-[0.14em]">
+                {group.title}
+              </div>
               <ul>
-                <li>
-                  <Link href="https://discord.gg/4NGVScARR3">Discord</Link>
-                </li>
-                <li>
-                  <Link href="https://twitter.com/DuostoriesNews">Twitter</Link>
-                </li>
-                <li>
-                  <Link href="https://www.instagram.com/duostoriesproject/">
-                    Instagram
-                  </Link>
-                </li>
+                {group.links.map((link) => (
+                  <li key={link.label}>
+                    <Link href={link.href}>{link.label}</Link>
+                  </li>
+                ))}
               </ul>
-            </nav>
-          </figure>
-          <figure>
-            <figcaption>Explore</figcaption>
-            <nav>
-              <ul>
-                <li>
-                  <Link href="/recent">Recently published</Link>
-                </li>
-              </ul>
-            </nav>
-          </figure>
-          <figure>
-            <figcaption>Contribute</figcaption>
-            <nav>
-              <ul>
-                <li>
-                  <Link href="https://opencollective.com/duostories/contribute">
-                    Contribute
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/docs">Docs</Link>
-                </li>
-              </ul>
-            </nav>
-          </figure>
-          <figure>
-            <figcaption>Legal</figcaption>
-            <nav>
-              <ul>
-                <li>
-                  <Link href="/privacy_policy">Privacy Policy</Link>
-                </li>
-              </ul>
-            </nav>
-          </figure>
-          <figure>
-            <figcaption>Open Source</figcaption>
-            <nav>
-              <ul>
-                <li>
-                  <Link href="https://github.com/rgerum/unofficial-duolingo-stories">
-                    Github Code
-                  </Link>
-                </li>
-                <li>
-                  <Link href="https://github.com/rgerum/unofficial-duolingo-stories-content">
-                    Github Content
-                  </Link>
-                </li>
-              </ul>
-            </nav>
-          </figure>
-          <figure>
-            <figcaption>Apps</figcaption>
-            <nav>
-              <ul>
-                <li>
-                  <Link href={PLAY_STORE_URL}>Google Play</Link>
-                </li>
-                <li>
-                  <Link href={APP_STORE_URL}>App Store</Link>
-                </li>
-              </ul>
-            </nav>
-          </figure>
-        </div>
-      </footer>
-    </>
+            </div>
+          ))}
+        </nav>
+        <div className="mt-10 border-t-2 border-[var(--overview-hr)]" />
+      </div>
+    </footer>
   );
 }
