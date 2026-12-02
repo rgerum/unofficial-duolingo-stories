@@ -63,6 +63,25 @@ type CourseContributor = {
 
 const MAX_STACKED_AVATARS = 3;
 
+function ContributorGroup({
+  label,
+  children,
+}: {
+  label: React.ReactNode | null;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="mb-3 last-of-type:mb-0">
+      {label ? (
+        <h3 className="mb-2 text-[13px] font-bold tracking-wide text-[var(--title-color-dim)] uppercase">
+          {label}
+        </h3>
+      ) : null}
+      {children}
+    </div>
+  );
+}
+
 function Contributors({
   contributors,
   contributorsPast,
@@ -72,15 +91,20 @@ function Contributors({
   contributorsPast: CourseContributor[];
   localization: ReturnType<typeof get_localisation_func>;
 }) {
-  const allContributors = [...contributors, ...contributorsPast].filter(
-    (contributor, index, list) =>
-      index ===
-      list.findIndex(
-        (candidate) =>
-          candidate.legacyUserId === contributor.legacyUserId &&
-          candidate.name === contributor.name,
-      ),
+  const sameContributor = (a: CourseContributor, b: CourseContributor) =>
+    a.legacyUserId === b.legacyUserId && a.name === b.name;
+  const dedupe = (list: CourseContributor[]) =>
+    list.filter(
+      (contributor, index) =>
+        index ===
+        list.findIndex((other) => sameContributor(other, contributor)),
+    );
+  const active = dedupe(contributors);
+  const past = dedupe(contributorsPast).filter(
+    (contributor) =>
+      !active.some((other) => sameContributor(other, contributor)),
   );
+  const allContributors = [...active, ...past];
 
   const count = allContributors.length;
   if (count === 0) return null;
@@ -148,12 +172,45 @@ function Contributors({
           <path d="M5 8l5 5 5-5" />
         </svg>
       </summary>
-      <div className="mt-3">
-        <ContributorList
-          contributors={allContributors}
-          size="md"
-          className="justify-center"
-        />
+      <div className="mt-3 rounded-2xl bg-[var(--body-background-faint)] p-4">
+        {active.length > 0 ? (
+          <ContributorGroup
+            label={
+              past.length > 0
+                ? (localization("course_page_contributors_active") ?? "Active")
+                : null
+            }
+          >
+            <ContributorList contributors={active} size="md" />
+          </ContributorGroup>
+        ) : null}
+        {past.length > 0 ? (
+          <ContributorGroup
+            label={
+              localization("course_page_contributors_past") ??
+              "Past contributors"
+            }
+          >
+            <ContributorList contributors={past} size="sm" muted />
+          </ContributorGroup>
+        ) : null}
+        <p className="mt-4 border-t border-[var(--overview-hr)] pt-3 text-[14px] text-[var(--text-color-dim)] [&_a]:font-bold [&_a]:text-[var(--link-blue)]">
+          {localization("course_page_contributors_invite", {}, [
+            "https://discord.gg/4NGVScARR3",
+          ]) ?? (
+            <>
+              Every story here was translated and checked by volunteers. Want to
+              help?{" "}
+              <a
+                href="https://discord.gg/4NGVScARR3"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Join us on Discord
+              </a>
+            </>
+          )}
+        </p>
       </div>
     </details>
   );
