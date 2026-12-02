@@ -63,25 +63,6 @@ type CourseContributor = {
 
 const MAX_STACKED_AVATARS = 3;
 
-function ContributorGroup({
-  label,
-  children,
-}: {
-  label: React.ReactNode | null;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="mb-3 last-of-type:mb-0">
-      {label ? (
-        <h3 className="mb-2 text-[13px] font-bold tracking-wide text-[var(--title-color-dim)] uppercase">
-          {label}
-        </h3>
-      ) : null}
-      {children}
-    </div>
-  );
-}
-
 function Contributors({
   contributors,
   contributorsPast,
@@ -99,12 +80,9 @@ function Contributors({
         index ===
         list.findIndex((other) => sameContributor(other, contributor)),
     );
-  const active = dedupe(contributors);
-  const past = dedupe(contributorsPast).filter(
-    (contributor) =>
-      !active.some((other) => sameContributor(other, contributor)),
-  );
-  const allContributors = [...active, ...past];
+  // Current and past contributors are credited alike: many courses are
+  // finished rather than abandoned, so a "past" label would read as inactive.
+  const allContributors = dedupe([...contributors, ...contributorsPast]);
 
   const count = allContributors.length;
   if (count === 0) return null;
@@ -173,27 +151,7 @@ function Contributors({
         </svg>
       </summary>
       <div className="mt-3 rounded-2xl bg-[var(--body-background-faint)] p-4">
-        {active.length > 0 ? (
-          <ContributorGroup
-            label={
-              past.length > 0
-                ? (localization("course_page_contributors_active") ?? "Active")
-                : null
-            }
-          >
-            <ContributorList contributors={active} size="md" />
-          </ContributorGroup>
-        ) : null}
-        {past.length > 0 ? (
-          <ContributorGroup
-            label={
-              localization("course_page_contributors_past") ??
-              "Past contributors"
-            }
-          >
-            <ContributorList contributors={past} size="sm" muted />
-          </ContributorGroup>
-        ) : null}
+        <ContributorList contributors={allContributors} size="md" />
         <p className="mt-4 border-t border-[var(--overview-hr)] pt-3 text-[14px] text-[var(--text-color-dim)] [&_a]:font-bold [&_a]:text-[var(--link-blue)]">
           {localization("course_page_contributors_invite", {}, [
             "https://discord.gg/4NGVScARR3",
@@ -344,12 +302,6 @@ export default function CoursePageClient({
             $count: `${course.count}`,
           }) ??
             `Learn ${course.name || course.learning_language_name} with ${course.count} stories.`}
-        </p>
-        <p className="[&_a]:underline [&_a]:underline-offset-2">
-          {localization("course_page_discuss", {}, [
-            "https://discord.gg/4NGVScARR3",
-            "/faq",
-          ])}
         </p>
       </Header>
       <div>
