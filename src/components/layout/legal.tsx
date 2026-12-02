@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export default function Legal({ language_name }: { language_name?: string }) {
   return (
-    <small className="mt-5 block px-[10px] pb-[10px] text-center text-[0.8em] text-[#666] [direction:ltr] [&_a]:text-[#666]">
+    <small className="mx-auto mt-4 block w-full max-w-[1000px] px-4 pb-10 text-left text-[calc(13/16*1rem)] leading-relaxed opacity-60 [direction:ltr]">
       These stories are owned by Duolingo, Inc. and are used under license from
       Duolingo.
       <br />
