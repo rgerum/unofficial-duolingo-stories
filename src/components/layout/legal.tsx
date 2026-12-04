@@ -15,8 +15,15 @@ export default function Legal({ language_name }: { language_name?: string }) {
       <br />
       Any further use of these stories requires a license from Duolingo.
       <br />
-      Visit <Link href="https://www.duolingo.com">www.duolingo.com</Link> for
-      more information.
+      Visit{" "}
+      <Link
+        href="https://www.duolingo.com"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        www.duolingo.com
+      </Link>{" "}
+      for more information.
     </small>
   );
 }
