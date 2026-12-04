@@ -17,7 +17,7 @@ const link_groups = [
   },
   {
     title: "Explore",
-    links: [{ label: "Recently published", href: "/recent" }],
+    links: [{ label: "Recently Published", href: "/recent" }],
   },
   {
     title: "Contribute",
@@ -37,11 +37,11 @@ const link_groups = [
     title: "Open Source",
     links: [
       {
-        label: "Github Code",
+        label: "GitHub Code",
         href: "https://github.com/rgerum/unofficial-duolingo-stories",
       },
       {
-        label: "Github Content",
+        label: "GitHub Content",
         href: "https://github.com/rgerum/unofficial-duolingo-stories-content",
       },
     ],
@@ -71,7 +71,7 @@ export default async function FooterLinks({}) {
             href="https://opencollective.com/duostories/contribute"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-block rounded-[999px] border-[var(--button-blue-border)] border-b-4 border-l-2 border-r-2 border-t-2 bg-[var(--button-blue-background)] px-6 py-2 text-[calc(14/16*1rem)] font-bold uppercase tracking-[0.12em] text-[var(--button-blue-color)] no-underline transition-[filter] duration-100 hover:brightness-110"
+            className="inline-block max-[500px]:w-full rounded-[999px] border-[var(--button-blue-border)] border-b-4 border-l-2 border-r-2 border-t-2 bg-[var(--button-blue-background)] px-6 py-2 text-center text-[calc(14/16*1rem)] font-bold uppercase tracking-[0.12em] text-[var(--button-blue-color)] no-underline transition-[filter] duration-100 hover:brightness-110"
           >
             Contribute to our collective
           </Link>
@@ -85,12 +85,21 @@ export default async function FooterLinks({}) {
               <div className="mb-2.5 text-[calc(11/16*1rem)] font-bold uppercase tracking-[0.14em]">
                 {group.title}
               </div>
-              <ul>
-                {group.links.map((link) => (
-                  <li key={link.label}>
-                    <Link href={link.href}>{link.label}</Link>
-                  </li>
-                ))}
+              <ul aria-label={group.title}>
+                {group.links.map((link) => {
+                  const external = link.href.startsWith("http");
+                  return (
+                    <li key={link.label}>
+                      <Link
+                        href={link.href}
+                        target={external ? "_blank" : undefined}
+                        rel={external ? "noopener noreferrer" : undefined}
+                      >
+                        {link.label}
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}
