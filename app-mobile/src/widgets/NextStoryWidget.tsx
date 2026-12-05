@@ -22,6 +22,7 @@ import {
   padding,
   resizable,
   shadow,
+  widgetAccentedRenderingMode,
 } from "@expo/ui/swift-ui/modifiers";
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
 
@@ -33,6 +34,11 @@ import { createWidget, type WidgetEnvironment } from "expo-widgets";
 // NOTE: expo-widgets extracts only this single "widget"-tagged function into
 // the widget runtime, so everything must stay inline — helper components or
 // module-scope references are not available inside the widget.
+//
+// Every Image carries widgetAccentedRenderingMode("fullColor"): in the iOS 26
+// tinted / clear ("liquid glass") home-screen styles WidgetKit otherwise
+// renders images as accented template masks, so the character and flag show
+// up as solid white silhouettes.
 
 export type NextStoryWidgetProps =
   | {
@@ -208,6 +214,7 @@ function NextStoryWidget(
                 uiImage={props.imagePath}
                 modifiers={[
                   resizable(),
+                  widgetAccentedRenderingMode("fullColor"),
                   aspectRatio({ contentMode: "fit" }),
                   frame({ width: 56, height: 52 }),
                   shadow({ radius: 6, y: 4, color: SHADOW }),
@@ -230,6 +237,7 @@ function NextStoryWidget(
                   uiImage={props.flagPath}
                   modifiers={[
                     resizable(),
+                    widgetAccentedRenderingMode("fullColor"),
                     frame({ width: 20, height: 16 }),
                     clipShape("roundedRectangle", 4),
                   ]}
@@ -311,6 +319,7 @@ function NextStoryWidget(
                   uiImage={props.flagPath}
                   modifiers={[
                     resizable(),
+                    widgetAccentedRenderingMode("fullColor"),
                     frame({ width: 26, height: 21 }),
                     clipShape("roundedRectangle", 5),
                   ]}
@@ -343,6 +352,7 @@ function NextStoryWidget(
               uiImage={props.imagePath}
               modifiers={[
                 resizable(),
+                widgetAccentedRenderingMode("fullColor"),
                 aspectRatio({ contentMode: "fit" }),
                 frame({ width: 104, height: 96 }),
                 shadow({ radius: 8, y: 6, color: SHADOW }),
