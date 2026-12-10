@@ -60,3 +60,6 @@ minimumReleaseAgeExclude:
   - '@better-auth/prisma-adapter@1.7.27'
   - '@better-auth/telemetry@1.7.27'
   - better-auth@1.7.27
+  - ws@8.23.2
+overrides:
+  ws@>=8 <8.23.2: ^8.23.2

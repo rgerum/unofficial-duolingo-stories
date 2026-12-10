@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  ws@>=8 <8.23.2: ^8.23.2
+
 importers:
 
   .:
@@ -135,8 +138,8 @@ importers:
         specifier: ^7.12.12
         version: 7.12.12
       ws:
-        specifier: ^8.23.0
-        version: 8.23.0(bufferutil@4.1.0)
+        specifier: ^8.23.2
+        version: 8.23.2(bufferutil@4.1.0)
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -4629,20 +4632,8 @@ packages:
     engines: {node: '>=20.11'}
     hasBin: true
 
-  ws@8.21.0:
-    resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
-    engines: {node: '>=10.0.0'}
-    peerDependencies:
-      bufferutil: ^4.0.1
-      utf-8-validate: '>=5.0.2'
-    peerDependenciesMeta:
-      bufferutil:
-        optional: true
-      utf-8-validate:
-        optional: true
-
-  ws@8.23.0:
-    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+  ws@8.23.2:
+    resolution: {integrity: sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -7223,7 +7214,7 @@ snapshots:
     dependencies:
       esbuild: 0.27.0
       prettier: 3.9.10
-      ws: 8.21.0(bufferutil@4.1.0)
+      ws: 8.23.2(bufferutil@4.1.0)
     optionalDependencies:
       react: 19.3.1
     transitivePeerDependencies:
@@ -8328,7 +8319,7 @@ snapshots:
       bent: 7.3.12
       https-proxy-agent: 7.0.6
       uuid: 11.1.1
-      ws: 8.23.0(bufferutil@4.1.0)
+      ws: 8.23.2(bufferutil@4.1.0)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -9318,11 +9309,7 @@ snapshots:
 
   why-is-node-running@3.2.1: {}
 
-  ws@8.21.0(bufferutil@4.1.0):
-    optionalDependencies:
-      bufferutil: 4.1.0
-
-  ws@8.23.0(bufferutil@4.1.0):
+  ws@8.23.2(bufferutil@4.1.0):
     optionalDependencies:
       bufferutil: 4.1.0
 
