@@ -28,6 +28,7 @@ function StoryTextLine({
   onOpenAudioEditor,
   audioRangeOverride,
   hideAudioButton = false,
+  audioPreload,
   compact = false,
 }: {
   active: boolean;
@@ -42,6 +43,7 @@ function StoryTextLine({
   ) => void | Promise<void>;
   audioRangeOverride?: number;
   hideAudioButton?: boolean;
+  audioPreload?: "none" | "metadata" | "auto";
   compact?: boolean;
 }) {
   const editorProps: EditorProps = {
@@ -110,7 +112,7 @@ function StoryTextLine({
       >
         <span className={titleClassName}>
           {url && (
-            <audio ref={ref}>
+            <audio ref={ref} preload={audioPreload}>
               <source src={url} type="audio/mp3" />
             </audio>
           )}
@@ -150,7 +152,7 @@ function StoryTextLine({
         />
         <span className={bubbleClassName}>
           {url && (
-            <audio ref={ref}>
+            <audio ref={ref} preload={audioPreload}>
               <source src={url} type="audio/mp3" />
             </audio>
           )}
@@ -189,7 +191,7 @@ function StoryTextLine({
       >
         <span>
           {url && (
-            <audio ref={ref}>
+            <audio ref={ref} preload={audioPreload}>
               <source src={url} type="audio/mp3" />
             </audio>
           )}

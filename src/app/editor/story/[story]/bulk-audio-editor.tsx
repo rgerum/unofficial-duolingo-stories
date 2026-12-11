@@ -994,12 +994,10 @@ export default function BulkAudioEditor({
   const router = useRouter();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const wasOpenRef = React.useRef(false);
-  const draftsRef = React.useRef<Record<string, BulkAudioEditorDraft>>(
-    createDraftMap(items),
-  );
   const [drafts, setDrafts] = React.useState<
     Record<string, BulkAudioEditorDraft>
   >(() => createDraftMap(items));
+  const draftsRef = React.useRef<Record<string, BulkAudioEditorDraft>>(drafts);
   const [unmatchedFiles, setUnmatchedFiles] = React.useState<string[]>([]);
   const [applyError, setApplyError] = React.useState<string | null>(null);
   const [isApplying, setIsApplying] = React.useState(false);

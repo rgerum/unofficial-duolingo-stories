@@ -30,7 +30,10 @@ type UseStoryEditorModelArgs = {
   storyData: StoryData;
   avatarNames: Record<number, Avatar>;
   docText: string;
-  revision: number;
+  hasPendingDocChange?: boolean;
+  getRevision: () => number;
+  getLatestDocText?: () => string;
+  onFlushDocText?: (text: string) => void;
   learningLanguage?: LanguageLike;
   fromLanguage?: LanguageLike;
 };
@@ -71,6 +74,7 @@ type EditorModel = {
   };
   parsedMeta: ReturnType<typeof processStoryFile>[1];
   audioInsertLines: ReturnType<typeof processStoryFile>[2];
+  getAudioInsertLines: () => ReturnType<typeof processStoryFile>[2];
   lintFindings: LintFinding[];
   save: () => Promise<void>;
   remove: () => Promise<void>;
@@ -89,7 +93,10 @@ export function useStoryEditorModel({
   storyData,
   avatarNames,
   docText,
-  revision,
+  hasPendingDocChange = false,
+  getRevision,
+  getLatestDocText,
+  onFlushDocText,
   learningLanguage,
   fromLanguage,
 }: UseStoryEditorModelArgs): EditorModel {
@@ -133,6 +140,9 @@ export function useStoryEditorModel({
     normalizeDocText(storyText),
   );
   const [image, setImage] = React.useState<ImageLike | null>(null);
+  // Session-scoped cache of audio URLs already verified reachable for this
+  // story; cleared on story switch so repeat saves don't re-HEAD every line.
+  const verifiedAudioUrlsRef = React.useRef<Set<string>>(new Set());
   const getInitialText = React.useCallback(
     () => storyInitialTextRef.current,
     [],
@@ -147,12 +157,13 @@ export function useStoryEditorModel({
     setSaveErrorMessage("There was an error saving.");
     setLastSavedAt(null);
     setLastSavedText(normalizeDocText(storyInitialTextRef.current.text));
+    verifiedAudioUrlsRef.current.clear();
   }, [storyId]);
 
-  const [parsedStoryBase, parsedMeta, audioInsertLines] = React.useMemo(
-    () =>
+  const parseStoryText = React.useCallback(
+    (text: string) =>
       processStoryFile(
-        docText,
+        text,
         storyData.id,
         avatarNames,
         {
@@ -168,7 +179,6 @@ export function useStoryEditorModel({
       ),
     [
       avatarNames,
-      docText,
       fromLanguage?.short,
       learningLanguage?.short,
       learningLanguage?.tts_replace,
@@ -176,6 +186,24 @@ export function useStoryEditorModel({
       storyData.id,
     ],
   );
+
+  const [parsedStoryBase, parsedMeta, audioInsertLines] = React.useMemo(
+    () => parseStoryText(docText),
+    [docText, parseStoryText],
+  );
+
+  const getAudioInsertLines = React.useCallback(() => {
+    const currentDocText = getLatestDocText?.() ?? docText;
+    if (currentDocText === docText) return audioInsertLines;
+    onFlushDocText?.(currentDocText);
+    return parseStoryText(currentDocText)[2];
+  }, [
+    audioInsertLines,
+    docText,
+    getLatestDocText,
+    onFlushDocText,
+    parseStoryText,
+  ]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -295,23 +323,33 @@ export function useStoryEditorModel({
       return;
     }
     setIsSaving(true);
-    const saveStartRevision = revision;
+    const currentDocText = getLatestDocText?.() ?? docText;
+    const isStaleDocText = currentDocText !== docText;
+    if (isStaleDocText) {
+      onFlushDocText?.(currentDocText);
+    }
+    const [storyToSave, metaToSave] = isStaleDocText
+      ? parseStoryText(currentDocText)
+      : [parsedStoryBase, parsedMeta];
+    const saveStartRevision = getRevision();
     const operationKey = `story:${storyData.id}:set_story:v2:${Date.now()}:${saveStartRevision}`;
     try {
       const audioCheck = hasNoAudioCourseTag(storyData.course_tags)
         ? { audioProblemCount: 0 as const }
-        : await checkStoryLineAudio(parsedStoryBase);
+        : await checkStoryLineAudio(storyToSave, {
+            verifiedUrls: verifiedAudioUrlsRef.current,
+          });
       const saveArgs = {
         legacyStoryId: storyData.id,
         duo_id: storyData.duo_id ?? "",
-        name: parsedMeta.fromLanguageName,
-        image: parsedMeta.icon ?? "",
-        set_id: parsedMeta.set_id,
-        set_index: parsedMeta.set_index,
+        name: metaToSave.fromLanguageName,
+        image: metaToSave.icon ?? "",
+        set_id: metaToSave.set_id,
+        set_index: metaToSave.set_index,
         legacyCourseId: storyData.course_id,
-        text: docText,
-        json: toConvexValue(parsedStoryBase),
-        todo_count: parsedMeta.todo_count,
+        text: currentDocText,
+        json: toConvexValue(storyToSave),
+        todo_count: metaToSave.todo_count,
         audioProblemCount: audioCheck.audioProblemCount,
         change_date: new Date().toISOString(),
         confirmOfficialOverwrite,
@@ -327,7 +365,7 @@ export function useStoryEditorModel({
         throw new Error(`Story ${storyData.id} not found`);
       }
       setLastSavedAt(Date.now());
-      setLastSavedText(normalizeDocText(docText));
+      setLastSavedText(normalizeDocText(currentDocText));
       setSaveError(false);
       setSaveErrorMessage("There was an error saving.");
     } catch (error) {
@@ -340,16 +378,15 @@ export function useStoryEditorModel({
     }
   }, [
     docText,
+    getLatestDocText,
+    getRevision,
     isAdmin,
     isDeleting,
     isSaving,
-    parsedMeta.fromLanguageName,
-    parsedMeta.icon,
-    parsedMeta.set_id,
-    parsedMeta.set_index,
-    parsedMeta.todo_count,
+    onFlushDocText,
+    parseStoryText,
+    parsedMeta,
     parsedStoryBase,
-    revision,
     setStoryMutation,
     storyData.course_id,
     storyData.course_tags,
@@ -388,6 +425,7 @@ export function useStoryEditorModel({
     parsedStory,
     parsedMeta,
     audioInsertLines,
+    getAudioInsertLines,
     lintFindings,
     save,
     remove,
@@ -397,7 +435,7 @@ export function useStoryEditorModel({
     saveErrorMessage,
     clearSaveError: () => setSaveError(false),
     lastSavedAt,
-    dirty: normalizeDocText(docText) !== lastSavedText,
+    dirty: hasPendingDocChange || normalizeDocText(docText) !== lastSavedText,
     getInitialText,
   };
 }

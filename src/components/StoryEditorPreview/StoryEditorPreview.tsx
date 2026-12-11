@@ -185,6 +185,7 @@ function EditorElement({
         editorShowTranslationsOverride={showHints}
         editorShowAudioDetailsOverride={showAudio}
         onOpenAudioEditor={onOpenAudioEditor}
+        audioPreload="none"
         compact={compact}
       />
     );
@@ -200,6 +201,7 @@ function EditorElement({
         editorShowTranslationsOverride={showHints}
         editorShowAudioDetailsOverride={showAudio}
         onOpenAudioEditor={onOpenAudioEditor}
+        audioPreload="none"
         compact={compact}
       />
     );

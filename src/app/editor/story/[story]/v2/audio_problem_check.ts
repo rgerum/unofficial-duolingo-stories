@@ -110,16 +110,22 @@ async function mapWithConcurrency<T, R>(
   values: T[],
   concurrency: number,
   mapper: (value: T) => Promise<R>,
+  shouldStop?: (result: R) => boolean,
 ) {
-  const results: R[] = new Array(values.length);
+  const results: R[] = [];
   let nextIndex = 0;
+  let stopped = false;
   const workers = Array.from(
     { length: Math.min(concurrency, values.length) },
     async () => {
-      while (nextIndex < values.length) {
+      while (!stopped && nextIndex < values.length) {
         const currentIndex = nextIndex;
         nextIndex += 1;
-        results[currentIndex] = await mapper(values[currentIndex]);
+        const result = await mapper(values[currentIndex]);
+        results.push(result);
+        if (shouldStop?.(result)) {
+          stopped = true;
+        }
       }
     },
   );
@@ -127,22 +133,51 @@ async function mapWithConcurrency<T, R>(
   return results;
 }
 
+export type CheckStoryLineAudioOptions = {
+  /** URLs already confirmed reachable in this editing session. */
+  verifiedUrls?: Set<string>;
+};
+
 export async function checkStoryLineAudio(
   story: StoryType,
+  options?: CheckStoryLineAudioOptions,
 ): Promise<StoryAudioProblemCheckResult> {
   const urls = collectStoryLineAudioUrls(story);
   const missingAudioCount = urls.filter((url) => !url).length;
+  // A single missing audio line already makes audioProblemCount = 1, so skip
+  // network HEAD requests for the remaining lines.
+  if (missingAudioCount > 0) {
+    return {
+      audioProblemCount: 1,
+      expectedAudioCount: urls.length,
+      missingAudioCount,
+      checkedUrlCount: 0,
+      failedUrlCount: 0,
+    };
+  }
+
+  const verifiedUrls = options?.verifiedUrls;
   const uniqueUrls = [
     ...new Set(urls.filter((url): url is string => Boolean(url))),
-  ];
-  const loadResults = await mapWithConcurrency(uniqueUrls, 8, canLoadAudioUrl);
+  ].filter((url) => !verifiedUrls?.has(url));
+
+  const loadResults = await mapWithConcurrency(
+    uniqueUrls,
+    8,
+    async (url) => {
+      const ok = await canLoadAudioUrl(url);
+      if (ok) verifiedUrls?.add(url);
+      return ok;
+    },
+    (ok) => !ok,
+  );
   const failedUrlCount = loadResults.filter((ok) => !ok).length;
 
   return {
-    audioProblemCount: missingAudioCount > 0 || failedUrlCount > 0 ? 1 : 0,
+    audioProblemCount: failedUrlCount > 0 ? 1 : 0,
     expectedAudioCount: urls.length,
     missingAudioCount,
-    checkedUrlCount: uniqueUrls.length,
+    checkedUrlCount: loadResults.length,
     failedUrlCount,
   };
 }

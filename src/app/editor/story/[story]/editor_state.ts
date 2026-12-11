@@ -10,7 +10,6 @@ import type { AudioInsertAnchor } from "@/lib/editor/audio/audio_edit_tools";
 type AudioInsertLinesType = ReturnType<typeof processStoryFile>[2];
 
 export type EditorStateType = {
-  line_no: number;
   view: EditorView;
   select: (line: string, scroll: boolean) => void;
   audio_insert_lines: AudioInsertLinesType | undefined;

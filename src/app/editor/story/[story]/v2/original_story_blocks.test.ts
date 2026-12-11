@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  extractBlockSummaries,
+  findBlockEndLine,
   findOriginalBlock,
   getBlockPreviewText,
+  matchOriginalBlock,
   splitStoryBlocks,
 } from "./original_story_blocks";
 
@@ -141,4 +144,56 @@ test("steps continuously from an unmatched block", () => {
   const stepped = findOriginalBlock(translated, original, 13, 2);
   assert.equal(stepped?.previousIndex, 1);
   assert.equal(stepped?.nextIndex, 3);
+});
+
+test("findBlockEndLine and extractBlockSummaries match splitStoryBlocks", () => {
+  const lines = original.replace(/\r\n/g, "\n").split("\n");
+  const getLine = (n: number) => lines[n - 1];
+  const fullBlocks = splitStoryBlocks(original);
+  const summaries = extractBlockSummaries(lines.length, getLine);
+
+  assert.deepEqual(
+    summaries,
+    fullBlocks.map(({ type, speaker, startLine, endLine }) => ({
+      type,
+      speaker,
+      startLine,
+      endLine,
+    })),
+  );
+
+  for (const block of fullBlocks) {
+    assert.equal(
+      findBlockEndLine(lines.length, getLine, block.startLine),
+      block.endLine,
+    );
+  }
+  // DATA header and non-header lines return null.
+  assert.equal(findBlockEndLine(lines.length, getLine, 1), null);
+  assert.equal(findBlockEndLine(lines.length, getLine, 6), null);
+  assert.equal(findBlockEndLine(lines.length, getLine, 0), null);
+  assert.equal(findBlockEndLine(lines.length, getLine, lines.length + 1), null);
+});
+
+test("matchOriginalBlock with pre-parsed blocks matches findOriginalBlock", () => {
+  const translatedLines = translated.replace(/\r\n/g, "\n").split("\n");
+  const summaries = extractBlockSummaries(
+    translatedLines.length,
+    (n) => translatedLines[n - 1],
+  );
+  const originalBlocks = splitStoryBlocks(original);
+
+  for (const block of summaries) {
+    const direct = findOriginalBlock(translated, original, block.startLine);
+    const preParsed = matchOriginalBlock(
+      summaries,
+      originalBlocks,
+      block.startLine,
+    );
+    assert.equal(preParsed?.autoIndex, direct?.autoIndex);
+    assert.equal(preParsed?.originalIndex, direct?.originalIndex);
+    assert.equal(preParsed?.original?.startLine, direct?.original?.startLine);
+    assert.equal(preParsed?.previousIndex, direct?.previousIndex);
+    assert.equal(preParsed?.nextIndex, direct?.nextIndex);
+  }
 });
