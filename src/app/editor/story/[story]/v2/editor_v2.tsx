@@ -321,6 +321,17 @@ export default function EditorV2({
   >(undefined);
   const [bulkAudioOpen, setBulkAudioOpen] =
     React.useState(initialBulkAudioOpen);
+  const [bulkAudioFlaggedIds, setBulkAudioFlaggedIds] = React.useState<
+    ReadonlySet<string>
+  >(() => new Set());
+  const toggleBulkAudioFlag = React.useCallback((itemId: string) => {
+    setBulkAudioFlaggedIds((current) => {
+      const next = new Set(current);
+      if (next.has(itemId)) next.delete(itemId);
+      else next.add(itemId);
+      return next;
+    });
+  }, []);
   const [mobilePane, setMobilePane] = React.useState<MobilePane>("edit");
   const desktopLayout = React.useSyncExternalStore(
     subscribeToDesktopEditor,
@@ -359,12 +370,25 @@ export default function EditorV2({
     audioEditorAnchorRef.current = null;
   }, []);
 
-  const trackAudioInsertAnchor = React.useCallback(
+  const createAudioInsertAnchorFromPreview = React.useCallback(
     (ssml: Audio["ssml"]) => {
       const view = viewRef.current;
-      const insertLines = getAudioInsertLines();
-      if (!view || !insertLines) return undefined;
-      const anchor = create_audio_insert_anchor(ssml, view, insertLines);
+      if (!view || !audioInsertLines) return undefined;
+      // Preview SSML carries `inser_index` from the debounced `docText` parse.
+      // If a newer edit is still pending, flush it and reject the stale action
+      // rather than pairing an old index with newly parsed insertion lines.
+      if (getLatestDocText() !== docTextRef.current) {
+        flushDocText();
+        return undefined;
+      }
+      return create_audio_insert_anchor(ssml, view, audioInsertLines);
+    },
+    [audioInsertLines, flushDocText, getLatestDocText],
+  );
+
+  const trackAudioInsertAnchor = React.useCallback(
+    (ssml: Audio["ssml"]) => {
+      const anchor = createAudioInsertAnchorFromPreview(ssml);
       if (!anchor) return undefined;
       trackedAudioAnchorsRef.current.add(anchor);
       return {
@@ -374,13 +398,18 @@ export default function EditorV2({
         },
       };
     },
-    [getAudioInsertLines],
+    [createAudioInsertAnchorFromPreview],
   );
 
   const openAudioEditor = React.useCallback(
     (data: StoryElementLine | StoryElementHeader | undefined) => {
       releaseTrackedAudioEditorAnchor();
       if (!data) {
+        setAudioEditorData(undefined);
+        return;
+      }
+      if (getLatestDocText() !== docTextRef.current) {
+        flushDocText();
         setAudioEditorData(undefined);
         return;
       }
@@ -393,7 +422,12 @@ export default function EditorV2({
       }
       setAudioEditorData(data);
     },
-    [releaseTrackedAudioEditorAnchor, trackAudioInsertAnchor],
+    [
+      flushDocText,
+      getLatestDocText,
+      releaseTrackedAudioEditorAnchor,
+      trackAudioInsertAnchor,
+    ],
   );
 
   React.useEffect(() => {
@@ -413,6 +447,7 @@ export default function EditorV2({
     setAudioEditorData(undefined);
     if (previousStoryId !== null && previousStoryId !== storyId) {
       setBulkAudioOpen(false);
+      setBulkAudioFlaggedIds(new Set());
     }
   }, [
     cancelPendingDocSync,
@@ -710,12 +745,8 @@ export default function EditorV2({
           });
         },
         audio_insert_lines: audioInsertLines,
-        create_audio_insert_anchor: (ssml) => {
-          const insertLines = getAudioInsertLines();
-          return insertLines
-            ? create_audio_insert_anchor(ssml, view, insertLines)
-            : undefined;
-        },
+        create_audio_insert_anchor: (ssml) =>
+          createAudioInsertAnchorFromPreview(ssml),
         track_audio_insert_anchor: (anchor) => {
           trackedAudioAnchorsRef.current.add(anchor);
           return () => {
@@ -728,8 +759,8 @@ export default function EditorV2({
       };
     }, [
       audioInsertLines,
+      createAudioInsertAnchorFromPreview,
       desktopLayout,
-      getAudioInsertLines,
       mobilePane,
       openAudioEditor,
       view,
@@ -889,6 +920,7 @@ export default function EditorV2({
         interleaved_preview={interleavedPreview}
         set_interleaved_preview={setInterleavedPreviewMode}
         open_bulk_audio={() => {
+          flushDocText();
           setAudioEditorData(undefined);
           setBulkAudioOpen(true);
         }}
@@ -904,6 +936,8 @@ export default function EditorV2({
           courseId={story_data.short}
           items={bulkAudioItems}
           onApply={onBulkAudioApply}
+          flaggedIds={bulkAudioFlaggedIds}
+          onToggleFlag={toggleBulkAudioFlag}
         />
       ) : null}
       {audioEditorData &&
