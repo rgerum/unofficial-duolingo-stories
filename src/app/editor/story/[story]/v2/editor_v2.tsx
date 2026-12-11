@@ -67,6 +67,8 @@ type StoryNavigation = {
 
 type MobilePane = "edit" | "preview";
 
+const DOC_SYNC_DEBOUNCE_MS = 150;
+
 const desktopEditorMediaQuery = "(min-width: 976px)";
 function subscribeToDesktopEditor(callback: () => void) {
   const mediaQuery = window.matchMedia(desktopEditorMediaQuery);
@@ -280,8 +282,32 @@ export default function EditorV2({
   );
 
   const [docText, setDocText] = React.useState(story_data.text ?? "");
-  const [revision, setRevision] = React.useState(0);
-  const [lineNo, setLineNo] = React.useState(1);
+  const docTextRef = React.useRef(docText);
+  docTextRef.current = docText;
+  const [hasPendingDocChange, setHasPendingDocChange] = React.useState(false);
+  const revisionRef = React.useRef(0);
+  const docSyncTimeoutRef = React.useRef<number | null>(null);
+  const getRevision = React.useCallback(() => revisionRef.current, []);
+  const getLatestDocText = React.useCallback(
+    () => viewRef.current?.state.doc.toString() ?? docTextRef.current,
+    [],
+  );
+  const cancelPendingDocSync = React.useCallback(() => {
+    if (docSyncTimeoutRef.current !== null) {
+      window.clearTimeout(docSyncTimeoutRef.current);
+      docSyncTimeoutRef.current = null;
+    }
+  }, []);
+  const flushDocText = React.useCallback(
+    (nextText?: string) => {
+      cancelPendingDocSync();
+      const resolved = nextText ?? getLatestDocText();
+      docTextRef.current = resolved;
+      setDocText(resolved);
+      setHasPendingDocChange(false);
+    },
+    [cancelPendingDocSync, getLatestDocText],
+  );
   const {
     showHints: show_trans,
     setShowHints: set_show_trans,
@@ -295,6 +321,17 @@ export default function EditorV2({
   >(undefined);
   const [bulkAudioOpen, setBulkAudioOpen] =
     React.useState(initialBulkAudioOpen);
+  const [bulkAudioFlaggedIds, setBulkAudioFlaggedIds] = React.useState<
+    ReadonlySet<string>
+  >(() => new Set());
+  const toggleBulkAudioFlag = React.useCallback((itemId: string) => {
+    setBulkAudioFlaggedIds((current) => {
+      const next = new Set(current);
+      if (next.has(itemId)) next.delete(itemId);
+      else next.add(itemId);
+      return next;
+    });
+  }, []);
   const [mobilePane, setMobilePane] = React.useState<MobilePane>("edit");
   const desktopLayout = React.useSyncExternalStore(
     subscribeToDesktopEditor,
@@ -307,13 +344,17 @@ export default function EditorV2({
     storyData: story_data,
     avatarNames: avatar_names,
     docText,
-    revision,
+    hasPendingDocChange,
+    getRevision,
+    getLatestDocText,
+    onFlushDocText: flushDocText,
     learningLanguage: language_data,
     fromLanguage: language_data2,
   });
   const {
     audioInsertLines,
     dirty,
+    getAudioInsertLines,
     getInitialText,
     isDeleting,
     isSaving,
@@ -329,11 +370,25 @@ export default function EditorV2({
     audioEditorAnchorRef.current = null;
   }, []);
 
-  const trackAudioInsertAnchor = React.useCallback(
+  const createAudioInsertAnchorFromPreview = React.useCallback(
     (ssml: Audio["ssml"]) => {
       const view = viewRef.current;
       if (!view || !audioInsertLines) return undefined;
-      const anchor = create_audio_insert_anchor(ssml, view, audioInsertLines);
+      // Preview SSML carries `inser_index` from the debounced `docText` parse.
+      // If a newer edit is still pending, flush it and reject the stale action
+      // rather than pairing an old index with newly parsed insertion lines.
+      if (getLatestDocText() !== docTextRef.current) {
+        flushDocText();
+        return undefined;
+      }
+      return create_audio_insert_anchor(ssml, view, audioInsertLines);
+    },
+    [audioInsertLines, flushDocText, getLatestDocText],
+  );
+
+  const trackAudioInsertAnchor = React.useCallback(
+    (ssml: Audio["ssml"]) => {
+      const anchor = createAudioInsertAnchorFromPreview(ssml);
       if (!anchor) return undefined;
       trackedAudioAnchorsRef.current.add(anchor);
       return {
@@ -343,13 +398,18 @@ export default function EditorV2({
         },
       };
     },
-    [audioInsertLines],
+    [createAudioInsertAnchorFromPreview],
   );
 
   const openAudioEditor = React.useCallback(
     (data: StoryElementLine | StoryElementHeader | undefined) => {
       releaseTrackedAudioEditorAnchor();
       if (!data) {
+        setAudioEditorData(undefined);
+        return;
+      }
+      if (getLatestDocText() !== docTextRef.current) {
+        flushDocText();
         setAudioEditorData(undefined);
         return;
       }
@@ -362,7 +422,12 @@ export default function EditorV2({
       }
       setAudioEditorData(data);
     },
-    [releaseTrackedAudioEditorAnchor, trackAudioInsertAnchor],
+    [
+      flushDocText,
+      getLatestDocText,
+      releaseTrackedAudioEditorAnchor,
+      trackAudioInsertAnchor,
+    ],
   );
 
   React.useEffect(() => {
@@ -370,24 +435,34 @@ export default function EditorV2({
     previousStoryIdRef.current = storyId;
 
     // Reset editor-local state when switching stories, even if the text matches.
-    setDocText(normalizeDocText(getInitialText().text));
-    setRevision(0);
-    setLineNo(1);
+    cancelPendingDocSync();
+    const initialNormalized = normalizeDocText(getInitialText().text);
+    docTextRef.current = initialNormalized;
+    setDocText(initialNormalized);
+    setHasPendingDocChange(false);
+    revisionRef.current = 0;
     setOriginalTextRequested(false);
     hasAppliedInitialFocusRef.current = false;
     releaseTrackedAudioEditorAnchor();
     setAudioEditorData(undefined);
     if (previousStoryId !== null && previousStoryId !== storyId) {
       setBulkAudioOpen(false);
+      setBulkAudioFlaggedIds(new Set());
     }
-  }, [getInitialText, releaseTrackedAudioEditorAnchor, storyId]);
+  }, [
+    cancelPendingDocSync,
+    getInitialText,
+    releaseTrackedAudioEditorAnchor,
+    storyId,
+  ]);
 
   React.useEffect(
     () => () => {
+      cancelPendingDocSync();
       releaseTrackedAudioEditorAnchor();
       trackedAudioAnchorsRef.current.clear();
     },
-    [releaseTrackedAudioEditorAnchor],
+    [cancelPendingDocSync, releaseTrackedAudioEditorAnchor],
   );
 
   useResizeEditor(editorRef.current, previewRef.current, marginRef.current);
@@ -424,17 +499,23 @@ export default function EditorV2({
 
     const sync = EditorView.updateListener.of((update) => {
       if (update.focusChanged) setEditorFocused(update.view.hasFocus);
-      const currentLine = update.state.doc.lineAt(
-        update.state.selection.main.from,
-      ).number;
-      setLineNo(currentLine);
 
       if (update.docChanged) {
         for (const anchor of trackedAudioAnchorsRef.current) {
           map_audio_insert_anchor(anchor, update.changes);
         }
-        setDocText(update.state.doc.toString());
-        setRevision((prev) => prev + 1);
+        revisionRef.current += 1;
+        setHasPendingDocChange(true);
+        cancelPendingDocSync();
+        docSyncTimeoutRef.current = window.setTimeout(() => {
+          docSyncTimeoutRef.current = null;
+          const latest = viewRef.current?.state.doc.toString();
+          if (latest !== undefined) {
+            docTextRef.current = latest;
+            setDocText(latest);
+          }
+          setHasPendingDocChange(false);
+        }, DOC_SYNC_DEBOUNCE_MS);
       }
     });
 
@@ -463,11 +544,12 @@ export default function EditorV2({
     viewRef.current = view;
     setView(view);
     return () => {
+      cancelPendingDocSync();
       view.destroy();
       viewRef.current = null;
       setView(undefined);
     };
-  }, [getInitialText, requestOriginalText, storyId]);
+  }, [cancelPendingDocSync, getInitialText, requestOriginalText, storyId]);
 
   React.useEffect(() => {
     if (!view) return;
@@ -591,17 +673,18 @@ export default function EditorV2({
     (updates: BulkAudioEditorUpdate[]) => {
       const view = viewRef.current;
       if (!view) return;
-      if (!audioInsertLines || updates.length === 0) return;
+      const insertLines = getAudioInsertLines();
+      if (!insertLines || updates.length === 0) return;
       insert_audio_lines(
         updates.map((update) => ({
           text: update.serializedText,
           ssml: update.ssml,
         })),
         view,
-        audioInsertLines,
+        insertLines,
       );
     },
-    [audioInsertLines],
+    [getAudioInsertLines],
   );
 
   const soundRecorderNext = React.useCallback(() => {
@@ -636,7 +719,6 @@ export default function EditorV2({
     React.useMemo(() => {
       if (!view) return undefined;
       return {
-        line_no: lineNo,
         view,
         select: (line: string, scroll: boolean) => {
           const lineNumber = Number.parseInt(line, 10);
@@ -664,9 +746,7 @@ export default function EditorV2({
         },
         audio_insert_lines: audioInsertLines,
         create_audio_insert_anchor: (ssml) =>
-          audioInsertLines
-            ? create_audio_insert_anchor(ssml, view, audioInsertLines)
-            : undefined,
+          createAudioInsertAnchorFromPreview(ssml),
         track_audio_insert_anchor: (anchor) => {
           trackedAudioAnchorsRef.current.add(anchor);
           return () => {
@@ -679,8 +759,8 @@ export default function EditorV2({
       };
     }, [
       audioInsertLines,
+      createAudioInsertAnchorFromPreview,
       desktopLayout,
-      lineNo,
       mobilePane,
       openAudioEditor,
       view,
@@ -694,9 +774,6 @@ export default function EditorV2({
   >(() => {
     if (!view) return undefined;
     return {
-      get line_no() {
-        return latestEditorStateForPreviewRef.current?.line_no ?? 1;
-      },
       view,
       select: (line, scroll) =>
         latestEditorStateForPreviewRef.current?.select(line, scroll),
@@ -752,6 +829,14 @@ export default function EditorV2({
     view,
   ]);
 
+  const handleMobilePaneChange = React.useCallback(
+    (pane: MobilePane) => {
+      if (pane === "preview") flushDocText();
+      setMobilePane(pane);
+    },
+    [flushDocText],
+  );
+
   const setInterleavedPreviewMode = React.useCallback(
     (show: boolean) => {
       setInterleavedPreviewPreference(show);
@@ -782,8 +867,9 @@ export default function EditorV2({
     }
   }, [audioEditorAudio]);
   const bulkAudioItems = React.useMemo(
-    () => getBulkAudioEditorItems(model.parsedStory.elements),
-    [model.parsedStory.elements],
+    () =>
+      bulkAudioOpen ? getBulkAudioEditorItems(model.parsedStory.elements) : [],
+    [bulkAudioOpen, model.parsedStory.elements],
   );
 
   return (
@@ -834,6 +920,7 @@ export default function EditorV2({
         interleaved_preview={interleavedPreview}
         set_interleaved_preview={setInterleavedPreviewMode}
         open_bulk_audio={() => {
+          flushDocText();
           setAudioEditorData(undefined);
           setBulkAudioOpen(true);
         }}
@@ -841,14 +928,18 @@ export default function EditorV2({
         next_story={story_navigation.nextStory}
         feedbackReturnHref={feedbackReturnHref}
       />
-      <BulkAudioEditor
-        open={bulkAudioOpen}
-        onOpenChange={setBulkAudioOpen}
-        storyId={story_data.id}
-        courseId={story_data.short}
-        items={bulkAudioItems}
-        onApply={onBulkAudioApply}
-      />
+      {bulkAudioOpen ? (
+        <BulkAudioEditor
+          open={bulkAudioOpen}
+          onOpenChange={setBulkAudioOpen}
+          storyId={story_data.id}
+          courseId={story_data.short}
+          items={bulkAudioItems}
+          onApply={onBulkAudioApply}
+          flaggedIds={bulkAudioFlaggedIds}
+          onToggleFlag={toggleBulkAudioFlag}
+        />
+      ) : null}
       {audioEditorData &&
         audioEditorAudio &&
         audioEditorDataContent &&
@@ -873,7 +964,10 @@ export default function EditorV2({
 
       <div className="relative flex min-h-0 flex-1">
         {!interleavedPreview ? (
-          <MobilePaneSwitch value={mobilePane} onChange={setMobilePane} />
+          <MobilePaneSwitch
+            value={mobilePane}
+            onChange={handleMobilePaneChange}
+          />
         ) : null}
         <svg
           className="pointer-events-none fixed z-[-1] h-full w-full float-left max-[975px]:hidden"

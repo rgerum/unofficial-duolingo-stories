@@ -7,6 +7,7 @@ import {
 } from "@codemirror/state";
 import {
   Decoration,
+  type DecorationSet,
   EditorView,
   keymap,
   showTooltip,
@@ -16,10 +17,14 @@ import {
   WidgetType,
 } from "@codemirror/view";
 import {
-  findOriginalBlock,
+  extractBlockSummaries,
+  findBlockEndLine,
   getBlockHeaderType,
   getBlockPreviewText,
+  matchOriginalBlock,
   type OriginalBlockMatch,
+  type StoryBlock,
+  splitStoryBlocks,
 } from "./original_story_blocks";
 
 export type OriginalStorySource = {
@@ -87,14 +92,14 @@ const previewField = StateField.define<PreviewState>({
     showTooltip.compute([field, "doc"], (state) => {
       const { source, openPos } = state.field(field);
       if (!source || openPos === null) return null;
-      const block = findOriginalBlock(
-        state.doc.toString(),
-        null,
+      const endLineNumber = findBlockEndLine(
+        state.doc.lines,
+        (n) => state.doc.line(n).text,
         state.doc.lineAt(openPos).number,
       );
-      if (!block) return null;
+      if (endLineNumber === null) return null;
       // Anchored at the translated block's last line; see getCoords.
-      const endLine = Math.min(block.translated.endLine, state.doc.lines);
+      const endLine = Math.min(endLineNumber, state.doc.lines);
       return {
         pos: state.doc.line(endLine).from,
         above: false,
@@ -147,6 +152,22 @@ function setEnabled(element: HTMLElement, enabled: boolean) {
 
 function createPreviewView(view: EditorView): TooltipView {
   let current: OriginalBlockMatch | null = null;
+  let cachedOriginal: { text: string; blocks: StoryBlock[] } | null = null;
+  let lastRenderState: {
+    sourceId: number;
+    sourceName: string;
+    sourceCourseShort: string;
+    sourceText: string | null;
+    openBlockIndex: number;
+    pinned: number | null;
+    structureSignature: string;
+  } | null = null;
+  let editorFont: {
+    fontFamily: string;
+    fontSize: string;
+    lineHeight: string;
+  } | null = null;
+  let previewPre: HTMLPreElement | null = null;
 
   const dom = el("div", "cm-original-preview");
   dom.setAttribute("role", "dialog");
@@ -207,16 +228,67 @@ function createPreviewView(view: EditorView): TooltipView {
   const body = el("div", "cm-original-preview-body");
   dom.append(header, body);
 
-  const note = (text: string) =>
+  const note = (text: string) => {
+    previewPre = null;
     body.replaceChildren(el("div", "cm-original-preview-note", text));
+  };
 
   const render = (state: EditorState) => {
     const { source, openPos, pinned } = state.field(previewField);
     if (!source || openPos === null) return;
-    const match = findOriginalBlock(
-      state.doc.toString(),
-      source.text,
-      state.doc.lineAt(openPos).number,
+
+    const openLineNumber = state.doc.lineAt(openPos).number;
+    const translated = extractBlockSummaries(
+      state.doc.lines,
+      (n) => state.doc.line(n).text,
+    );
+    const openBlockIndex = translated.findIndex(
+      (block) => block.startLine === openLineNumber,
+    );
+    if (openBlockIndex === -1) return;
+
+    // Skip O(N*M) alignment and DOM writes when ordinary typing inside a block
+    // did not change the block header/speaker structure, source, or pin.
+    const structureSignature = translated
+      .map((block) => `${block.type}:${block.speaker ?? ""}`)
+      .join("|");
+    if (
+      lastRenderState &&
+      lastRenderState.sourceId === source.id &&
+      lastRenderState.sourceName === source.name &&
+      lastRenderState.sourceCourseShort === source.courseShort &&
+      lastRenderState.sourceText === source.text &&
+      lastRenderState.openBlockIndex === openBlockIndex &&
+      lastRenderState.pinned === pinned &&
+      lastRenderState.structureSignature === structureSignature
+    ) {
+      return;
+    }
+    lastRenderState = {
+      sourceId: source.id,
+      sourceName: source.name,
+      sourceCourseShort: source.courseShort,
+      sourceText: source.text,
+      openBlockIndex,
+      pinned,
+      structureSignature,
+    };
+
+    let originalBlocks: StoryBlock[] | null = null;
+    if (source.text !== null) {
+      if (!cachedOriginal || cachedOriginal.text !== source.text) {
+        cachedOriginal = {
+          text: source.text,
+          blocks: splitStoryBlocks(source.text),
+        };
+      }
+      originalBlocks = cachedOriginal.blocks;
+    }
+
+    const match = matchOriginalBlock(
+      translated,
+      originalBlocks,
+      openLineNumber,
       pinned,
     );
     if (!match) return;
@@ -250,17 +322,26 @@ function createPreviewView(view: EditorView): TooltipView {
         `No matching ${match.translated.type} block found in the original story. Use ‹ › to step through it.`,
       );
     } else {
-      const text = el(
-        "pre",
-        "cm-original-preview-text",
-        getBlockPreviewText(match.original),
-      );
-      // Same font as the editor text (its size differs on mobile).
-      const editorFont = getComputedStyle(view.contentDOM);
-      text.style.fontFamily = editorFont.fontFamily;
-      text.style.fontSize = editorFont.fontSize;
-      text.style.lineHeight = editorFont.lineHeight;
-      body.replaceChildren(text);
+      const previewText = getBlockPreviewText(match.original);
+      if (!previewPre) {
+        previewPre = el("pre", "cm-original-preview-text", previewText);
+        // Same font as the editor text (its size differs on mobile). Read once
+        // per tooltip instance to avoid forcing synchronous layout on edits.
+        if (!editorFont) {
+          const computed = getComputedStyle(view.contentDOM);
+          editorFont = {
+            fontFamily: computed.fontFamily,
+            fontSize: computed.fontSize,
+            lineHeight: computed.lineHeight,
+          };
+        }
+        previewPre.style.fontFamily = editorFont.fontFamily;
+        previewPre.style.fontSize = editorFont.fontSize;
+        previewPre.style.lineHeight = editorFont.lineHeight;
+        body.replaceChildren(previewPre);
+      } else if (previewPre.textContent !== previewText) {
+        previewPre.textContent = previewText;
+      }
     }
   };
   render(view.state);
@@ -314,15 +395,19 @@ function toggleOriginalPreview(
     view.dispatch({ effects: setOpenPos.of(null) });
     return true;
   }
-  const block = findOriginalBlock(doc.toString(), null, line.number);
-  if (!block) return false;
+  const endLineNumber = findBlockEndLine(
+    doc.lines,
+    (n) => doc.line(n).text,
+    line.number,
+  );
+  if (endLineNumber === null) return false;
   if (source.text === null) onRequestText();
   // The popup hangs below the block's last line, starting at its left edge,
   // and CodeMirror hides it while that point is scrolled out of view. Scroll
   // the whole last line into view with its start as the end that must stay
   // visible: a wrapped line (mobile) shows down to its last row, while a long
   // unwrapped line (like `$...mp3;...` audio) doesn't scroll sideways.
-  const endLine = doc.line(Math.min(block.translated.endLine, doc.lines));
+  const endLine = doc.line(Math.min(endLineNumber, doc.lines));
   view.dispatch({
     effects: [
       setOpenPos.of(line.from),
@@ -384,25 +469,66 @@ class OriginalMarkerWidget extends WidgetType {
   }
 }
 
-function buildMarkers(state: EditorState, onRequestText: () => void) {
-  const { source, openPos } = state.field(previewField);
+function buildVisibleMarkers(
+  view: EditorView,
+  onRequestText: () => void,
+): DecorationSet {
+  const { source, openPos } = view.state.field(previewField);
   if (!source) return Decoration.none;
+  const { doc } = view.state;
   const builder = new RangeSetBuilder<Decoration>();
-  for (let n = 1; n <= state.doc.lines; n++) {
-    const line = state.doc.line(n);
-    const type = getBlockHeaderType(line.text);
-    if (!type || type === "DATA") continue;
-    builder.add(
-      line.to,
-      line.to,
-      Decoration.widget({
-        widget: new OriginalMarkerWidget(openPos === line.from, onRequestText),
-        side: 1,
-      }),
-    );
+  let lastLineNumber = 0;
+  for (const { from, to } of view.visibleRanges) {
+    let line = doc.lineAt(from);
+    while (true) {
+      if (line.number > lastLineNumber) {
+        lastLineNumber = line.number;
+        const type = getBlockHeaderType(line.text);
+        if (type && type !== "DATA") {
+          builder.add(
+            line.to,
+            line.to,
+            Decoration.widget({
+              widget: new OriginalMarkerWidget(
+                openPos === line.from,
+                onRequestText,
+              ),
+              side: 1,
+            }),
+          );
+        }
+      }
+      if (line.to >= to || line.number >= doc.lines) break;
+      line = doc.line(line.number + 1);
+    }
   }
   return builder.finish();
 }
+
+const originalMarkerPlugin = (onRequestText: () => void) =>
+  ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet;
+
+      constructor(view: EditorView) {
+        this.decorations = buildVisibleMarkers(view, onRequestText);
+      }
+
+      update(update: ViewUpdate) {
+        if (
+          update.docChanged ||
+          update.viewportChanged ||
+          update.state.field(previewField) !==
+            update.startState.field(previewField)
+        ) {
+          this.decorations = buildVisibleMarkers(update.view, onRequestText);
+        }
+      }
+    },
+    {
+      decorations: (plugin) => plugin.decorations,
+    },
+  );
 
 /**
  * Closes the popup on Escape anywhere on the page, and on clicks outside of
@@ -425,16 +551,15 @@ const closeOnOutsideInteraction = ViewPlugin.define((view) => {
     const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
     if (pos === null) return false;
     const { doc } = view.state;
-    const block = findOriginalBlock(
-      doc.toString(),
-      null,
-      doc.lineAt(openPos).number,
+    const startLine = doc.lineAt(openPos).number;
+    const endLine = findBlockEndLine(
+      doc.lines,
+      (n) => doc.line(n).text,
+      startLine,
     );
-    if (!block) return false;
+    if (endLine === null) return false;
     const line = doc.lineAt(pos).number;
-    return (
-      line >= block.translated.startLine && line <= block.translated.endLine
-    );
+    return line >= startLine && line <= endLine;
   };
 
   const onPointerDown = (event: PointerEvent) => {
@@ -478,9 +603,7 @@ const closeOnOutsideInteraction = ViewPlugin.define((view) => {
 export const originalStoryPreview = (onRequestText: () => void) => [
   previewField,
   closeOnOutsideInteraction,
-  EditorView.decorations.compute([previewField, "doc"], (state) =>
-    buildMarkers(state, onRequestText),
-  ),
+  originalMarkerPlugin(onRequestText),
   keymap.of([
     {
       key: TOGGLE_SHORTCUT,

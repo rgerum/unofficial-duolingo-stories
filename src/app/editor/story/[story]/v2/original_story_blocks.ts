@@ -4,7 +4,7 @@
  * from, so the editor can show the original version of any block.
  */
 
-export type StoryBlock = {
+export type StoryBlockSummary = {
   type: string;
   /** Speaker of the block's first content line ("narrator" for `>` lines). */
   speaker: string | null;
@@ -12,6 +12,9 @@ export type StoryBlock = {
   startLine: number;
   /** 1-based line number of the block's last non-empty line. */
   endLine: number;
+};
+
+export type StoryBlock = StoryBlockSummary & {
   lines: string[];
 };
 
@@ -69,7 +72,73 @@ export function splitStoryBlocks(text: string): StoryBlock[] {
   return blocks;
 }
 
-function matchScore(a: StoryBlock, b: StoryBlock) {
+/**
+ * Finds the 1-based end line (last non-empty line) of the non-DATA block
+ * starting at `startLineNumber`, without scanning or copying the rest of the
+ * document. Returns null when `startLineNumber` is not a non-DATA block header.
+ */
+export function findBlockEndLine(
+  lineCount: number,
+  getLine: (lineNumber: number) => string,
+  startLineNumber: number,
+): number | null {
+  if (startLineNumber < 1 || startLineNumber > lineCount) return null;
+  const headerType = getBlockHeaderType(getLine(startLineNumber));
+  if (!headerType || headerType === "DATA") return null;
+
+  let endLine = startLineNumber;
+  for (let n = startLineNumber + 1; n <= lineCount; n++) {
+    const line = getLine(n);
+    if (getBlockHeaderType(line)) break;
+    if (line.trim()) endLine = n;
+  }
+  return endLine;
+}
+
+/**
+ * Extracts block headers and speakers directly from an indexed line source
+ * (such as a CodeMirror `Text` document) without materializing `doc.toString()`
+ * or copying block line arrays.
+ */
+export function extractBlockSummaries(
+  lineCount: number,
+  getLine: (lineNumber: number) => string,
+): StoryBlockSummary[] {
+  const blocks: StoryBlockSummary[] = [];
+  let current: StoryBlockSummary | null = null;
+
+  const finish = () => {
+    if (current && current.type !== "DATA") {
+      blocks.push(current);
+    }
+  };
+
+  for (let n = 1; n <= lineCount; n++) {
+    const line = getLine(n);
+    const type = getBlockHeaderType(line);
+    if (type) {
+      finish();
+      current = { type, speaker: null, startLine: n, endLine: n };
+      continue;
+    }
+    if (!current || current.type === "DATA") continue;
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    current.endLine = n;
+    if (current.speaker === null) {
+      if (trimmed.startsWith(">")) {
+        current.speaker = "narrator";
+      } else {
+        const speaker = trimmed.match(SPEAKER)?.[1];
+        if (speaker) current.speaker = speaker;
+      }
+    }
+  }
+  finish();
+  return blocks;
+}
+
+function matchScore(a: StoryBlockSummary, b: StoryBlockSummary) {
   if (a.type !== b.type) return 0;
   return a.speaker === b.speaker ? 3 : 2;
 }
@@ -81,8 +150,8 @@ function matchScore(a: StoryBlock, b: StoryBlock) {
  * translated block, the index of its original block or null.
  */
 export function alignStoryBlocks(
-  translated: StoryBlock[],
-  original: StoryBlock[],
+  translated: StoryBlockSummary[],
+  original: StoryBlockSummary[],
 ): Array<number | null> {
   const n = translated.length;
   const m = original.length;
@@ -120,7 +189,7 @@ export function alignStoryBlocks(
 }
 
 export type OriginalBlockMatch = {
-  translated: StoryBlock;
+  translated: StoryBlockSummary;
   /** Index of the automatically matched original block, if any. */
   autoIndex: number | null;
   /** The original block shown, or null (no automatic match, or loading). */
@@ -135,22 +204,18 @@ export type OriginalBlockMatch = {
 };
 
 /**
- * Finds the original block for the translated block whose header is on
- * `lineNumber`. `pinnedIndex` is an original block the editor stepped to by
- * hand; it wins over the automatic match while it exists. Returns null when
- * that line is not a block header; without `originalText` (still loading)
- * only the translated block is set.
+ * Matches a translated block header at `lineNumber` using pre-extracted
+ * translated summaries and pre-parsed original blocks.
  */
-export function findOriginalBlock(
-  translatedText: string,
-  originalText: string | null,
+export function matchOriginalBlock(
+  translated: StoryBlockSummary[],
+  original: StoryBlock[] | null,
   lineNumber: number,
   pinnedIndex: number | null = null,
 ): OriginalBlockMatch | null {
-  const translated = splitStoryBlocks(translatedText);
   const index = translated.findIndex((block) => block.startLine === lineNumber);
   if (index === -1) return null;
-  if (originalText === null) {
+  if (original === null) {
     return {
       translated: translated[index],
       autoIndex: null,
@@ -161,7 +226,6 @@ export function findOriginalBlock(
       nextIndex: null,
     };
   }
-  const original = splitStoryBlocks(originalText);
   const count = original.length;
   const aligned = alignStoryBlocks(translated, original);
   const autoIndex = aligned[index];
@@ -196,6 +260,25 @@ export function findOriginalBlock(
     previousIndex,
     nextIndex,
   };
+}
+
+/**
+ * Finds the original block for the translated block whose header is on
+ * `lineNumber`. `pinnedIndex` is an original block the editor stepped to by
+ * hand; it wins over the automatic match while it exists. Returns null when
+ * that line is not a block header; without `originalText` (still loading)
+ * only the translated block is set.
+ */
+export function findOriginalBlock(
+  translatedText: string,
+  originalText: string | null,
+  lineNumber: number,
+  pinnedIndex: number | null = null,
+): OriginalBlockMatch | null {
+  const translated = splitStoryBlocks(translatedText);
+  const original =
+    originalText === null ? null : splitStoryBlocks(originalText);
+  return matchOriginalBlock(translated, original, lineNumber, pinnedIndex);
 }
 
 /** The lines of a block worth showing in a preview: audio lines are dropped. */

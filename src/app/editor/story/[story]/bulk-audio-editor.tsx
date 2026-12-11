@@ -983,6 +983,8 @@ export default function BulkAudioEditor({
   courseId,
   items,
   onApply,
+  flaggedIds: controlledFlaggedIds,
+  onToggleFlag: controlledOnToggleFlag,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -990,25 +992,26 @@ export default function BulkAudioEditor({
   courseId: string;
   items: BulkAudioEditorItem[];
   onApply: (updates: BulkAudioEditorUpdate[]) => void;
+  flaggedIds?: ReadonlySet<string>;
+  onToggleFlag?: (itemId: string) => void;
 }) {
   const router = useRouter();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const wasOpenRef = React.useRef(false);
-  const draftsRef = React.useRef<Record<string, BulkAudioEditorDraft>>(
-    createDraftMap(items),
-  );
   const [drafts, setDrafts] = React.useState<
     Record<string, BulkAudioEditorDraft>
   >(() => createDraftMap(items));
+  const draftsRef = React.useRef<Record<string, BulkAudioEditorDraft>>(drafts);
   const [unmatchedFiles, setUnmatchedFiles] = React.useState<string[]>([]);
   const [applyError, setApplyError] = React.useState<string | null>(null);
   const [isApplying, setIsApplying] = React.useState(false);
   const [isPreparingFiles, setIsPreparingFiles] = React.useState(false);
   const [autoAllRequest, setAutoAllRequest] = React.useState(0);
   const [playbackRate, setPlaybackRate] = React.useState(1);
-  const [flaggedIds, setFlaggedIds] = React.useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
+  const [uncontrolledFlaggedIds, setUncontrolledFlaggedIds] = React.useState<
+    ReadonlySet<string>
+  >(() => new Set());
+  const flaggedIds = controlledFlaggedIds ?? uncontrolledFlaggedIds;
   const [copiedFlags, setCopiedFlags] = React.useState(false);
   // `seq` lets "previous" on the first line restart it from the beginning.
   const [review, setReview] = React.useState<{
@@ -1119,15 +1122,22 @@ export default function BulkAudioEditor({
     [],
   );
 
-  const toggleFlag = React.useCallback((itemId: string) => {
-    setCopiedFlags(false);
-    setFlaggedIds((current) => {
-      const next = new Set(current);
-      if (next.has(itemId)) next.delete(itemId);
-      else next.add(itemId);
-      return next;
-    });
-  }, []);
+  const toggleFlag = React.useCallback(
+    (itemId: string) => {
+      setCopiedFlags(false);
+      if (controlledOnToggleFlag) {
+        controlledOnToggleFlag(itemId);
+        return;
+      }
+      setUncontrolledFlaggedIds((current) => {
+        const next = new Set(current);
+        if (next.has(itemId)) next.delete(itemId);
+        else next.add(itemId);
+        return next;
+      });
+    },
+    [controlledOnToggleFlag],
+  );
 
   const updateDraft = React.useCallback(
     (

@@ -1,37 +1,40 @@
 import React from "react";
 import { EditorView } from "codemirror";
 
-function update_lines(editor: HTMLElement, svg_parent: SVGElement | null) {
+function update_lines(
+  editor: HTMLElement,
+  preview: HTMLElement,
+  svg_parent: SVGElement | null,
+) {
   const line_element = editor.querySelector(".cm-line");
   if (!editor || !svg_parent || !line_element) return;
-  if (!document.defaultView) return;
   const line_height = line_element.getBoundingClientRect().height;
 
-  let svg_element = 0;
-  const width1 = parseInt(document.defaultView.getComputedStyle(editor).width);
-  if (isNaN(width1)) return;
-  const width1b =
-    parseInt(document.defaultView.getComputedStyle(editor).width) + 20;
-  const width2 =
-    parseInt(document.defaultView.getComputedStyle(editor).width) + 40;
-  const width3 = svg_parent.getBoundingClientRect().width;
-  const height = svg_parent.getBoundingClientRect().height;
+  const editorRect = editor.getBoundingClientRect();
+  const svgRect = svg_parent.getBoundingClientRect();
+  const width1 = editor.clientWidth;
+  if (!Number.isFinite(width1) || width1 <= 0) return;
+  const width1b = width1 + 20;
+  const width2 = width1 + 40;
+  const width3 = svgRect.width;
+  const height = svgRect.height;
+  const editorScrollTop = editor.scrollTop;
+  const editorTop = editorRect.top;
+  const svgTop = svgRect.top;
 
+  let svg_element = 0;
   let path = "M0,0 ";
-  for (const element of document.querySelectorAll<
+  for (const element of preview.querySelectorAll<
     HTMLElement & { dataset: { lineno: string } }
   >("div[data-lineno]")) {
-    const new_lineno = parseInt(element.dataset.lineno);
-    const new_top =
-      element.getBoundingClientRect().top -
-      svg_parent.getBoundingClientRect().top -
-      10; // - preview.scrollTop - preview.getBoundingClientRect().top
+    const new_lineno = parseInt(element.dataset.lineno, 10);
+    const new_top = element.getBoundingClientRect().top - svgTop - 10;
     const new_linetop =
       -10 +
       (4 + new_lineno) * line_height -
-      editor.scrollTop -
-      svg_parent.getBoundingClientRect().top -
-      editor.getBoundingClientRect().top;
+      editorScrollTop -
+      svgTop -
+      editorTop;
 
     if (svg_element % 2 === 0)
       path += `L0,${new_linetop} L ${width1},${new_linetop} C${width1b},${new_linetop} ${width1b},${new_top} ${width2},${new_top} L${width3},${new_top}`;
@@ -41,7 +44,7 @@ function update_lines(editor: HTMLElement, svg_parent: SVGElement | null) {
   }
   if (svg_element % 2 === 1) path += `L${width3},${height} L ${0},${height}`;
 
-  svg_parent.children[0].setAttribute("d", path);
+  svg_parent.children[0]?.setAttribute("d", path);
 }
 
 function createScrollLookUp(
@@ -53,16 +56,15 @@ function createScrollLookUp(
   if (!preview || !line_element) return line_map;
 
   const line_height = line_element.getBoundingClientRect().height;
-  for (let element of document.querySelectorAll<
+  const previewTop = preview.getBoundingClientRect().top;
+  const previewScrollTop = preview.scrollTop;
+  for (const element of preview.querySelectorAll<
     HTMLElement & { dataset: { lineno: string } }
   >("div[data-lineno]")) {
-    let new_lineno = parseInt(element.dataset.lineno);
-    let new_line_top = new_lineno * line_height + 2 - line_height;
-    let new_top =
-      element.getBoundingClientRect().top +
-      preview.scrollTop -
-      preview.getBoundingClientRect().top -
-      10;
+    const new_lineno = parseInt(element.dataset.lineno, 10);
+    const new_line_top = new_lineno * line_height + 2 - line_height;
+    const new_top =
+      element.getBoundingClientRect().top + previewScrollTop - previewTop - 10;
     line_map.push([new_lineno, new_line_top, new_top]);
   }
 
@@ -148,7 +150,7 @@ export default function useScrollLinking(
       top: new_pos,
       behavior: "auto",
     });
-    update_lines(editor, svg_parent);
+    update_lines(editor, preview, svg_parent);
   });
   const syncPreviewScroll = React.useEffectEvent((force = false) => {
     const preview = previewRef.current;
@@ -169,7 +171,7 @@ export default function useScrollLinking(
       top: new_pos,
       behavior: "auto",
     });
-    update_lines(editor, svg_parent);
+    update_lines(editor, preview, svg_parent);
   });
   const syncResize = React.useEffectEvent(() => {
     const preview = previewRef.current;
@@ -188,26 +190,44 @@ export default function useScrollLinking(
       top: new_pos,
       behavior: "auto",
     });
-    update_lines(editor, svg_parent);
+    update_lines(editor, preview, svg_parent);
   });
 
   React.useEffect(() => {
     if (!editor) return;
     const preview = previewRef.current;
+    let editorScrollFrame: number | null = null;
+    let syncPreviewFrame: number | null = null;
+    let syncEditorFrame: number | null = null;
 
     function editor_scroll() {
-      requestAnimationFrame(() => syncEditorScroll());
+      if (editorScrollFrame !== null) return;
+      editorScrollFrame = requestAnimationFrame(() => {
+        editorScrollFrame = null;
+        syncEditorScroll();
+      });
     }
     function syncPreview() {
-      requestAnimationFrame(() => syncResize());
+      if (syncPreviewFrame !== null) return;
+      syncPreviewFrame = requestAnimationFrame(() => {
+        syncPreviewFrame = null;
+        syncResize();
+      });
     }
     function syncEditor() {
-      requestAnimationFrame(() => syncPreviewScroll(true));
+      if (syncEditorFrame !== null) return;
+      syncEditorFrame = requestAnimationFrame(() => {
+        syncEditorFrame = null;
+        syncPreviewScroll(true);
+      });
     }
     editor.addEventListener("story-editor-sync-preview", syncPreview);
     preview?.addEventListener("story-editor-sync-editor", syncEditor);
     if (continuous) editor.addEventListener("scroll", editor_scroll);
     return () => {
+      if (editorScrollFrame !== null) cancelAnimationFrame(editorScrollFrame);
+      if (syncPreviewFrame !== null) cancelAnimationFrame(syncPreviewFrame);
+      if (syncEditorFrame !== null) cancelAnimationFrame(syncEditorFrame);
       editor.removeEventListener("scroll", editor_scroll);
       editor.removeEventListener("story-editor-sync-preview", syncPreview);
       preview?.removeEventListener("story-editor-sync-editor", syncEditor);
@@ -218,19 +238,30 @@ export default function useScrollLinking(
     const preview = previewRef.current;
     const svg_parent = svgParentRef.current;
     if (!preview || !editor) return;
+    let initialFrame: number | null = null;
+    let previewScrollFrame: number | null = null;
     if (continuous) {
-      update_lines(editor, svg_parent);
-      requestAnimationFrame(() => {
+      update_lines(editor, preview, svg_parent);
+      initialFrame = requestAnimationFrame(() => {
+        initialFrame = null;
         syncResize();
       });
     }
 
     function preview_scroll() {
-      requestAnimationFrame(() => syncPreviewScroll());
+      if (previewScrollFrame !== null) return;
+      previewScrollFrame = requestAnimationFrame(() => {
+        previewScrollFrame = null;
+        syncPreviewScroll();
+      });
     }
 
     if (continuous) preview.addEventListener("scroll", preview_scroll);
-    return () => preview.removeEventListener("scroll", preview_scroll);
+    return () => {
+      if (initialFrame !== null) cancelAnimationFrame(initialFrame);
+      if (previewScrollFrame !== null) cancelAnimationFrame(previewScrollFrame);
+      preview.removeEventListener("scroll", preview_scroll);
+    };
   }, [continuous, editor, previewRef, svgParentRef]);
 
   React.useEffect(() => {

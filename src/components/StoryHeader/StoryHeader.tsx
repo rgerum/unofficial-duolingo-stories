@@ -26,6 +26,7 @@ function StoryHeader({
   onOpenAudioEditor,
   audioRangeOverride,
   hideAudioButton = false,
+  audioPreload,
   compact = false,
 }: {
   active: boolean;
@@ -39,6 +40,7 @@ function StoryHeader({
   ) => void | Promise<void>;
   audioRangeOverride?: number;
   hideAudioButton?: boolean;
+  audioPreload?: "none" | "metadata" | "auto";
   compact?: boolean;
 }) {
   const editorProps: EditorProps = {
@@ -97,7 +99,7 @@ function StoryHeader({
         )}
       >
         {url && (
-          <audio ref={ref}>
+          <audio ref={ref} preload={audioPreload}>
             <source src={url} type="audio/mp3" />
           </audio>
         )}
