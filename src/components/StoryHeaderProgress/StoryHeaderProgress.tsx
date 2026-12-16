@@ -16,6 +16,7 @@ interface StoryHeaderProgressProps {
   progress?: number;
   length?: number;
   editHref?: string;
+  onExit?: () => void;
 }
 
 function PencilIcon() {
@@ -51,6 +52,7 @@ function StoryHeaderProgress({
   progress,
   length,
   editHref,
+  onExit,
 }: StoryHeaderProgressProps) {
   const courseHref = (setId ?? 0) > 0 ? `/${course}#${setId}` : `/${course}`;
 
@@ -60,14 +62,25 @@ function StoryHeaderProgress({
       data-story-header-progress
     >
       <div className="mx-auto flex max-w-[1000px] items-center gap-4 px-10 py-10 max-[500px]:px-5 max-[500px]:py-[17px]">
-        <Link
-          className="inline-block h-[18px] w-[18px] shrink-0 align-middle bg-no-repeat"
-          data-cy="quit"
-          href={courseHref}
-          style={closeIconStyle}
-        >
-          <VisuallyHidden>Back to Course Page</VisuallyHidden>
-        </Link>
+        {onExit ? (
+          <button
+            type="button"
+            aria-label="Exit story"
+            data-cy="quit"
+            className="size-[18px] shrink-0 bg-no-repeat"
+            style={closeIconStyle}
+            onClick={onExit}
+          />
+        ) : (
+          <Link
+            className="inline-block h-[18px] w-[18px] shrink-0 align-middle bg-no-repeat"
+            data-cy="quit"
+            href={courseHref}
+            style={closeIconStyle}
+          >
+            <VisuallyHidden>Back to Course Page</VisuallyHidden>
+          </Link>
+        )}
         {progress !== undefined && length !== undefined && (
           <ProgressBar progress={progress} length={length} />
         )}

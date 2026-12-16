@@ -6,6 +6,10 @@ export default function useScrollIntoView(condition: boolean) {
   useEffect(() => {
     if (!condition || !ref.current) return;
 
+    if (ref.current.closest("[data-story-scroll]")) {
+      ref.current.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      return;
+    }
     const rect = ref.current.getBoundingClientRect();
     const header = document.querySelector("[data-story-header-progress]");
     const footer = document.querySelector("[data-story-footer]");

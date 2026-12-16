@@ -110,8 +110,10 @@ function StoryFooter({
   }, [buttonStatus]);
 
   const onContinueClick = React.useCallback(() => {
-    if (typeof window !== "undefined") {
+    try {
       window.sessionStorage.setItem("story_autoplay_ts", String(Date.now()));
+    } catch {
+      // Local files and embedded readers can block storage. Autoplay is optional.
     }
     onClick();
   }, [onClick]);

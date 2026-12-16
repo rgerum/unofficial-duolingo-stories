@@ -181,6 +181,10 @@ function getVisibleStoryProgress(
 }
 
 export type StorySettings = {
+  renderCharacterContent?: (
+    element: StoryElementLine,
+    text: React.ReactNode,
+  ) => React.ReactNode;
   hide_questions: boolean;
   show_all: boolean;
   show_names: boolean;
@@ -404,6 +408,9 @@ function getCurrentVisiblePart({
 }
 
 function StoryProgress({
+  preview = false,
+  onExit,
+  renderContent,
   story,
   parts_list: providedPartsList,
   crossLinks,
@@ -416,6 +423,13 @@ function StoryProgress({
   nextStoryPreview,
   showFinishedPrimaryAction,
 }: {
+  preview?: boolean;
+  onExit?: () => void;
+  renderContent?: (
+    content: React.ReactNode,
+    partIndex: number,
+    status: string,
+  ) => React.ReactNode;
   story?: StoryData;
   parts_list?: StoryElement[][];
   crossLinks?: StoryCrossLinksData | null;
@@ -470,7 +484,11 @@ function StoryProgress({
 
   const queueAutoplayForNextLine = React.useCallback(() => {
     if (typeof window === "undefined") return;
-    window.sessionStorage.setItem("story_autoplay_ts", String(Date.now()));
+    try {
+      window.sessionStorage.setItem("story_autoplay_ts", String(Date.now()));
+    } catch {
+      /* Storage may be unavailable in an embedded reader. */
+    }
   }, []);
 
   const shouldQueueAutoplay =
@@ -582,6 +600,7 @@ function StoryProgress({
   React.useEffect(() => {
     if (
       typeof window === "undefined" ||
+      preview ||
       !story ||
       storyProgress < 0 ||
       currentEditorLine === undefined
@@ -597,7 +616,7 @@ function StoryProgress({
     if (nextUrl === currentUrl) return;
 
     window.history.replaceState(window.history.state, "", nextUrl);
-  }, [currentEditorLine, story, storyProgress]);
+  }, [currentEditorLine, story, storyProgress, preview]);
 
   if (!story || !parts_list) return null;
 
@@ -638,6 +657,51 @@ function StoryProgress({
     }
   }
 
+  const content = (
+    <div
+      className={cn(
+        "mx-auto max-w-[500px] p-4 print:w-full print:max-w-full",
+        settings.rtl && "[direction:rtl]",
+      )}
+      data-rtl={settings.rtl ? "true" : undefined}
+    >
+      {settings.show_names && (
+        <>
+          <NameButtons
+            character_list={character_list}
+            highlight_name={settings.highlight_name}
+            setHighlightName={settings.setHighlightName}
+            hideNonHighlighted={settings.hideNonHighlighted}
+            setHideNonHighlighted={settings.setHideNonHighlighted}
+          />
+          <h1>{story.from_language_name}</h1>
+        </>
+      )}
+      <AnimatePresence>
+        {part_list_with_component.map(({ Component, id, parts, hidden }) => {
+          const active =
+            storyProgress === getIndex(parts) && !settings.show_all;
+          return (
+            <Component
+              key={id}
+              parts={parts}
+              partProgress={partProgress}
+              setButtonStatus={
+                active ? setButtonStatus : () => console.log("not allowed")
+              }
+              active={active}
+              settings={settings}
+              hidden={hidden}
+            ></Component>
+          );
+        })}
+      </AnimatePresence>
+      <div className="h-[33vh]" />
+      {storyProgress === parts_list.length && (
+        <StoryFinishedScreen story={story} disableScroll={settings.show_all} />
+      )}
+    </div>
+  );
   return (
     <>
       <div
@@ -649,6 +713,7 @@ function StoryProgress({
         {!settings.show_all ? (
           <div data-story-js-only="true">
             <StoryHeaderProgress
+              onExit={onExit}
               course={story.course_short}
               setId={story.set_id}
               progress={visibleStoryProgress}
@@ -662,56 +727,11 @@ function StoryProgress({
             <StoryTitlePage story={story} next={next} crossLinks={crossLinks} />
           </div>
         ) : null}
-        <div
-          className={cn(
-            "mx-auto max-w-[500px] p-4 print:w-full print:max-w-full",
-            settings.rtl && "[direction:rtl]",
-          )}
-          data-rtl={settings.rtl ? "true" : undefined}
-        >
-          {settings.show_names && (
-            <>
-              <NameButtons
-                character_list={character_list}
-                highlight_name={settings.highlight_name}
-                setHighlightName={settings.setHighlightName}
-                hideNonHighlighted={settings.hideNonHighlighted}
-                setHideNonHighlighted={settings.setHideNonHighlighted}
-              />
-              <h1>{story.from_language_name}</h1>
-            </>
-          )}
-          <AnimatePresence>
-            {part_list_with_component.map(
-              ({ Component, id, parts, hidden }) => {
-                const active =
-                  storyProgress === getIndex(parts) && !settings.show_all;
-                return (
-                  <Component
-                    key={id}
-                    parts={parts}
-                    partProgress={partProgress}
-                    setButtonStatus={
-                      active
-                        ? setButtonStatus
-                        : () => console.log("not allowed")
-                    }
-                    active={active}
-                    settings={settings}
-                    hidden={hidden}
-                  ></Component>
-                );
-              },
-            )}
-          </AnimatePresence>
-          <div className="h-[33vh]" />
-          {storyProgress === parts_list.length && (
-            <StoryFinishedScreen
-              story={story}
-              disableScroll={settings.show_all}
-            />
-          )}
-        </div>
+        {renderContent &&
+        storyProgress >= 0 &&
+        storyProgress < parts_list.length
+          ? renderContent(content, storyProgress, buttonStatus)
+          : content}
         {!settings.show_all && storyProgress !== -1 ? (
           <div data-story-js-only="true">
             <StoryFooter
@@ -723,15 +743,17 @@ function StoryProgress({
               learningLanguageName={story.learning_language_long}
               showFinishedPrimaryAction={showFinishedPrimaryAction}
               feedback={
-                <StoryFeedback
-                  storyId={story.id}
-                  line={currentEditorLine}
-                  lineIndex={currentFeedbackLineIndex}
-                  lineText={currentFeedbackLineText}
-                  lineElement={currentFeedbackLineElement}
-                  settings={settings}
-                  hidden={buttonStatus === "..."}
-                />
+                !preview && (
+                  <StoryFeedback
+                    storyId={story.id}
+                    line={currentEditorLine}
+                    lineIndex={currentFeedbackLineIndex}
+                    lineText={currentFeedbackLineText}
+                    lineElement={currentFeedbackLineElement}
+                    settings={settings}
+                    hidden={buttonStatus === "..."}
+                  />
+                )
               }
             />
           </div>

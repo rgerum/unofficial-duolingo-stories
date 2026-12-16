@@ -133,7 +133,18 @@ function StoryTextLine({
   else if (
     element.line.type === "CHARACTER" &&
     element.line.avatarUrl != undefined
-  )
+  ) {
+    const text = (
+      <StoryLineHints
+        showHints={settings.show_hints}
+        showTranslationsInline={editorShowTranslationsOverride}
+        audioRange={effectiveAudioRange}
+        hideRangesForChallenge={hideRangesForChallenge}
+        unhide={unhide}
+        content={element.line.content}
+        editorState={editorState}
+      />
+    );
     return (
       <div
         key={element.trackingProperties.line_index}
@@ -159,15 +170,7 @@ function StoryTextLine({
           {!hideAudioButton && settings.show_audio && (
             <PlayAudio onClick={playAudio} rtl={isRtl} />
           )}
-          <StoryLineHints
-            showHints={settings.show_hints}
-            showTranslationsInline={editorShowTranslationsOverride}
-            audioRange={effectiveAudioRange}
-            hideRangesForChallenge={hideRangesForChallenge}
-            unhide={unhide}
-            content={element.line.content}
-            editorState={editorState}
-          />
+          {settings.renderCharacterContent?.(element, text) ?? text}
           {showEditorAudioDetails &&
             element.line.content.audio &&
             (editorState || onOpenAudioEditor) && (
@@ -181,7 +184,7 @@ function StoryTextLine({
         </span>
       </div>
     );
-  else
+  } else
     return (
       <div
         key={element.trackingProperties.line_index}
