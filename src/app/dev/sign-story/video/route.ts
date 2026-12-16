@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { get } from "@vercel/blob";
+import { head } from "@vercel/blob";
 
 const headers = {
   "Content-Type": "video/mp4",
@@ -12,15 +12,15 @@ export async function GET(request: Request) {
     return new Response(null, { status: 404 });
   }
 
-  // Configure this only for the protected preview branch. Never return a storage URL.
-  const token = process.env.SIGN_STORY_BLOB_READ_WRITE_TOKEN;
-  if (process.env.VERCEL_ENV === "preview" && token) {
-    const video = await get("sign-story/good-morning.mp4", {
-      access: "private",
-      token,
-    });
-    if (video?.statusCode !== 200) return new Response(null, { status: 404 });
-    return new Response(video.stream, { headers });
+  // Let Blob serve the public recording directly, outside the function payload limit.
+  if (process.env.VERCEL_ENV === "preview") {
+    try {
+      const video = await head("sign-language/VID-20261204-WA0001.mp4");
+      return Response.redirect(video.url, 307);
+    } catch {
+      // The reader offers a local file picker if this preview has no store.
+      return new Response(null, { status: 404 });
+    }
   }
 
   const host = new URL(request.url).hostname;
