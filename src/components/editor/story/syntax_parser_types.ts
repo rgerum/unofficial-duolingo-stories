@@ -67,9 +67,7 @@ type LineElementTitle = {
   content: ContentWithHints;
 };
 export type LineElement =
-  | LineElementCharacter
-  | LineElementProse
-  | LineElementTitle;
+  LineElementCharacter | LineElementProse | LineElementTitle;
 
 type TrackingProperties<TLineIndex extends number = number> = {
   line_index: TLineIndex;
