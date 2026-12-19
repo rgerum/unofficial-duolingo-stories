@@ -19,7 +19,7 @@ import {
   getVisibleStoryProgress,
   shouldSkipStoryPart,
 } from "./parts";
-import { onAnyAudioDone, stopAudio } from "./audio";
+import { onAnyAudioDone, pauseAudioForOverlay, stopAudio } from "./audio";
 import { playSoundEffect } from "./soundEffects";
 import { Part } from "./Part";
 import { Footer, type NextStoryPreview } from "./Footer";
@@ -186,7 +186,7 @@ export function Reader({
   }, []);
 
   const pauseForOverlay = React.useCallback(() => {
-    stopAudio(false);
+    pauseAudioForOverlay(listening);
     if (listening) setListeningPaused(true);
   }, [listening]);
 
