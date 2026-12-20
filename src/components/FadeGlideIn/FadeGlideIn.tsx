@@ -1,5 +1,4 @@
 import React from "react";
-import { motion } from "framer-motion";
 import useScrollIntoView from "@/hooks/use-scroll-into-view.hook";
 
 function FadeGlideIn({
@@ -22,17 +21,12 @@ function FadeGlideIn({
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: "easeOut" }}
-      style={{
-        willChange: "opacity, transform",
-      }}
+    <div
+      className="motion-safe:animate-in fade-in slide-in-from-bottom-[20px] duration-400 ease-out"
       ref={ref}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }
 

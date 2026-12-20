@@ -1,4 +1,10 @@
-module.exports = {
+const path = require("node:path");
+const {
+  PHASE_DEVELOPMENT_SERVER,
+  PHASE_PRODUCTION_BUILD,
+} = require("next/constants");
+
+const nextConfig = {
   // next.js config
   allowedDevOrigins: [
     "ubuntu-4gb-fsn1-1.tailed9e74.ts.net",
@@ -81,4 +87,16 @@ module.exports = {
       },
     ],
   },
+};
+
+module.exports = (phase, context) => {
+  if (phase !== PHASE_DEVELOPMENT_SERVER && phase !== PHASE_PRODUCTION_BUILD) {
+    return nextConfig;
+  }
+
+  const { withCn } = require("cn/next");
+  return withCn(nextConfig, {
+    cwd: path.join(__dirname, "src"),
+    out: "lib/cn-tables.ts",
+  })(phase, context);
 };

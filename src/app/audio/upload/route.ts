@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { v4 as uuid } from "uuid";
 import fs from "fs";
 import { put } from "@vercel/blob";
 import { getUser, isContributor } from "@/lib/userInterface";
@@ -62,7 +61,8 @@ export async function POST(req: NextRequest) {
     } catch (e) {}
     while (true) {
       const extMatch = file.name.match(/.*(\.[^.]*)/);
-      let filebase = uuid().split("-")[0] + (extMatch ? extMatch[1] : "");
+      let filebase =
+        crypto.randomUUID().split("-")[0] + (extMatch ? extMatch[1] : "");
       filename += "/_" + filebase;
       if (!(await exists(filename))) break;
     }

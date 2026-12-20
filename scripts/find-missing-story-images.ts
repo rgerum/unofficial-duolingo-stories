@@ -1,9 +1,9 @@
-import dotenv from "dotenv";
+import { loadLocalEnv } from "./lib/load-local-env";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
 import { mkdir, writeFile } from "node:fs/promises";
 
-dotenv.config({ path: ".env.local" });
+loadLocalEnv();
 
 const CONVEX_URL = process.env.NEXT_PUBLIC_CONVEX_URL || process.env.CONVEX_URL;
 const CONVEX_AUTH_TOKEN = process.env.CONVEX_AUTH_TOKEN;

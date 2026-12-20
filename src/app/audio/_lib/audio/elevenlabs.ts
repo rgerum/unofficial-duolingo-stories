@@ -1,5 +1,4 @@
 import { put } from "@vercel/blob";
-import { decode } from "base64-arraybuffer";
 import WebSocket from "ws";
 import type {
   AudioMark,
@@ -140,9 +139,7 @@ async function generate(
       alignment.push(...response.alignment);
 
       if (response.audio) {
-        // decode and handle the audio data (e.g., play it)
-        const audioChunk = decode(response.audio);
-        audioBuffers.push(Buffer.from(audioChunk));
+        audioBuffers.push(Buffer.from(response.audio, "base64"));
       }
 
       if (response.error) {

@@ -1,10 +1,10 @@
-import dotenv from "dotenv";
+import { loadLocalEnv } from "./lib/load-local-env";
 import { put } from "@vercel/blob";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-dotenv.config({ path: ".env.local" });
+loadLocalEnv();
 
 type CliOptions = {
   course: string;

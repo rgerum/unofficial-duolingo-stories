@@ -153,7 +153,7 @@ function MdxTreeRoot({
   in_editor,
 }: {
   children: any;
-  Code: any;
+  Code?: any;
   in_editor: boolean;
 }) {
   return (
