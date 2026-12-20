@@ -99,9 +99,6 @@ export function stopAudio(resetRange = true): void {
   cancelCurrent = null;
 }
 
-/** Pauses line audio for an overlay (tapped hint word, feedback sheet). Outside listening
- * mode nothing resumes the line, so clear the word dimming too; in listening mode the
- * paused position stays visible until Play restarts the line. */
 // Counts overlay pauses so an autoplay scheduled before the overlay opened can see it
 // and skip playing (the line would otherwise start under the open sheet).
 let overlayPauses = 0;
@@ -110,6 +107,9 @@ export function overlayPauseCount(): number {
   return overlayPauses;
 }
 
+/** Pauses line audio for an overlay (tapped hint word, feedback sheet). Outside listening
+ * mode nothing resumes the line, so clear the word dimming too; in listening mode the
+ * paused position stays visible until Play restarts the line. */
 export function pauseAudioForOverlay(listening: boolean): void {
   overlayPauses += 1;
   stopAudio(!listening);
