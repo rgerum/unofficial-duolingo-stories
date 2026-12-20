@@ -6,7 +6,7 @@ import {
   releaseAudioHighlight,
   subscribeToAudioHighlightOwner,
 } from "./audioHighlightOwner";
-import { playAudio } from "./audio";
+import { overlayPauseCount, playAudio } from "./audio";
 import type { AudioInfo } from "./types";
 
 const PENDING_AUDIO_RANGE = 0;
@@ -119,9 +119,15 @@ export function useLineAudio(
     }
     cancelLineAudio(false);
     beginHighlight();
+    const pausesAtSchedule = overlayPauseCount();
     timeoutRef.current = setTimeout(
       () => {
         timeoutRef.current = null;
+        // An overlay opened during the start delay cancels this autoplay.
+        if (overlayPauseCount() !== pausesAtSchedule) {
+          cancelLineAudio(true);
+          return;
+        }
         cancelRef.current = playAudio(audio, {
           onRange: handleRange,
         });
