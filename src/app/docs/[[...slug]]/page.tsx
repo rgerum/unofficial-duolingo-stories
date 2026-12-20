@@ -1,25 +1,17 @@
-import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MDXRemote } from "next-mdx-remote/rsc";
 
 import { getDocsData, getPageData } from "./doc_data";
-import { MDXComponents } from "mdx/types";
 import CustomMDXServer from "@/components/Docs/CustomMDXServer";
 import {
-  docsAlertBoxClass,
-  docsChannelLinkClass,
   docsEditButtonClass,
   docsEditButtonContainerClass,
   docsFooterClass,
   docsFooterLinkClass,
   docsHeaderIntroClass,
-  docsImageWrapperClass,
-  docsInfoBoxClass,
   docsPageMainClass,
   docsRightTocClass,
   docsRightTocInnerClass,
-  docsWarningBoxClass,
 } from "@/components/Docs/docsClasses";
 
 // Reads params outside <Suspense>, which the dev-only instant-navigation check
@@ -55,47 +47,6 @@ export async function generateMetadata({
 
 function save_tag(tag: string) {
   return tag.trim().toLowerCase().replace(/\s+/g, "-");
-}
-
-const components: MDXComponents = {
-  Info: (props) => (
-    <p {...props} className={docsInfoBoxClass}>
-      {props.children}
-    </p>
-  ),
-  Warning: (props) => (
-    <p {...props} className={docsWarningBoxClass}>
-      {props.children}
-    </p>
-  ),
-  Alert: (props) => (
-    <p {...props} className={docsAlertBoxClass}>
-      {props.children}
-    </p>
-  ),
-  Channel: (props) => (
-    <Link {...props} className={docsChannelLinkClass}>
-      {props.children}
-    </Link>
-  ),
-  a: (props) => <Link href={props.href as string}>{props.children}</Link>,
-  Image: (props) => (
-    <div className={docsImageWrapperClass}>{props.children}</div>
-  ),
-  h3: (props) => (
-    <h3 {...props} id={save_tag(props.children as string)}>
-      {props.children}
-    </h3>
-  ),
-};
-
-function CustomMDX(props: { source: string }) {
-  return (
-    <MDXRemote
-      {...props}
-      components={components} //...(props.components || {})
-    />
-  );
 }
 
 function SlugToPath(slug: string[]) {
@@ -166,7 +117,6 @@ export default async function Page({
           </p>
         </header>
         <CustomMDXServer source={data.body} />
-        {/*<CustomMDX source={data.body} />*/}
         <div className={docsEditButtonContainerClass}>
           <Link
             className={docsEditButtonClass}

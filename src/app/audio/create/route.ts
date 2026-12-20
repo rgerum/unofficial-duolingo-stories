@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { v4 as uuid } from "uuid";
 import fs from "fs";
 import { audio_engines } from "../_lib/audio";
 import { getUser, isContributor } from "@/lib/userInterface";
@@ -51,7 +50,7 @@ export async function POST(req: NextRequest) {
       await mkdir(filename);
     } catch (e) {}
     while (true) {
-      file = uuid().split("-")[0] + ".mp3";
+      file = crypto.randomUUID().split("-")[0] + ".mp3";
       filename += "/" + file;
       if (!(await exists(filename))) break;
     }

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import dotenv from "dotenv";
+import { loadLocalEnv } from "./lib/load-local-env";
 
-dotenv.config({ path: ".env.local" });
+loadLocalEnv();
 
 // The backfill is an internal Convex mutation (no HTTP route / shared secret).
 // This script drives it batch-by-batch via `pnpm exec convex run`, following

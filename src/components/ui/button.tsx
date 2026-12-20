@@ -83,6 +83,11 @@ export function buttonInnerClassName({
 }) {
   const resolvedVariant = resolveVariant({ primary, variant });
 
+  const useInactiveColors =
+    resolvedVariant === "secondary" ||
+    resolvedVariant === "outline" ||
+    resolvedVariant === "destructive";
+
   return cn(
     "block rounded-[inherit] text-[1rem] font-bold uppercase transition-[background-color,border-color,transform] duration-100",
     {
@@ -104,23 +109,19 @@ export function buttonInnerClassName({
       link: "bg-transparent px-0 py-0 text-[inherit] normal-case",
     }[resolvedVariant],
     {
-      "px-[30px] py-[10px]": size === "default",
-      "px-5 py-2 text-[0.92rem]": size === "sm",
-      "px-9 py-[12px] text-[1.05rem]": size === "lg",
-      "-translate-y-1 hover:-translate-y-[5px] active:-translate-y-0.5":
-        !disabled && resolvedVariant !== "ghost" && resolvedVariant !== "link",
-      "translate-y-0": disabled,
-      "px-0 py-0": resolvedVariant === "link",
-      "disabled:border-[var(--button-inactive-background)] disabled:bg-[var(--button-inactive-background)]":
-        resolvedVariant === "secondary" ||
-        resolvedVariant === "outline" ||
-        resolvedVariant === "destructive",
-      "text-[var(--button-inactive-color)]":
-        disabled &&
-        (resolvedVariant === "secondary" ||
-          resolvedVariant === "outline" ||
-          resolvedVariant === "destructive"),
-    },
+      default: "px-[30px] py-[10px]",
+      sm: "px-5 py-2 text-[0.92rem]",
+      lg: "px-9 py-[12px] text-[1.05rem]",
+    }[size],
+    !disabled &&
+      resolvedVariant !== "ghost" &&
+      resolvedVariant !== "link" &&
+      "-translate-y-1 hover:-translate-y-[5px] active:-translate-y-0.5",
+    disabled && "translate-y-0",
+    resolvedVariant === "link" && "px-0 py-0",
+    useInactiveColors &&
+      "disabled:border-[var(--button-inactive-background)] disabled:bg-[var(--button-inactive-background)]",
+    disabled && useInactiveColors && "text-[var(--button-inactive-color)]",
   );
 }
 

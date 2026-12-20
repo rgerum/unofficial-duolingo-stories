@@ -1,4 +1,7 @@
-module.exports = {
+const path = require("node:path");
+const { withCn } = require("cn/next");
+
+const nextConfig = {
   // next.js config
   allowedDevOrigins: [
     "ubuntu-4gb-fsn1-1.tailed9e74.ts.net",
@@ -82,3 +85,8 @@ module.exports = {
     ],
   },
 };
+
+module.exports = withCn(nextConfig, {
+  cwd: path.join(__dirname, "src"),
+  out: "lib/cn-tables.ts",
+});
