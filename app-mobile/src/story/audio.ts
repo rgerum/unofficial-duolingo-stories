@@ -99,6 +99,13 @@ export function stopAudio(resetRange = true): void {
   cancelCurrent = null;
 }
 
+/** Pauses line audio for an overlay (tapped hint word, feedback sheet). Outside listening
+ * mode nothing resumes the line, so clear the word dimming too; in listening mode the
+ * paused position stays visible until Play restarts the line. */
+export function pauseAudioForOverlay(listening: boolean): void {
+  stopAudio(!listening);
+}
+
 /**
  * Plays a line's audio, driving word highlighting from the native playback
  * clock. The audio keeps playing when the JS thread is busy; deriving the
