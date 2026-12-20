@@ -1,5 +1,4 @@
 import React from "react";
-import { AnimatePresence } from "framer-motion";
 import StoryChallengeMultipleChoice from "../StoryChallengeMultipleChoice";
 import StoryChallengeContinuation from "../StoryChallengeContinuation";
 import StoryChallengeMatch from "../StoryChallengeMatch";
@@ -681,29 +680,23 @@ function StoryProgress({
               <h1>{story.from_language_name}</h1>
             </>
           )}
-          <AnimatePresence>
-            {part_list_with_component.map(
-              ({ Component, id, parts, hidden }) => {
-                const active =
-                  storyProgress === getIndex(parts) && !settings.show_all;
-                return (
-                  <Component
-                    key={id}
-                    parts={parts}
-                    partProgress={partProgress}
-                    setButtonStatus={
-                      active
-                        ? setButtonStatus
-                        : () => console.log("not allowed")
-                    }
-                    active={active}
-                    settings={settings}
-                    hidden={hidden}
-                  ></Component>
-                );
-              },
-            )}
-          </AnimatePresence>
+          {part_list_with_component.map(({ Component, id, parts, hidden }) => {
+            const active =
+              storyProgress === getIndex(parts) && !settings.show_all;
+            return (
+              <Component
+                key={id}
+                parts={parts}
+                partProgress={partProgress}
+                setButtonStatus={
+                  active ? setButtonStatus : () => console.log("not allowed")
+                }
+                active={active}
+                settings={settings}
+                hidden={hidden}
+              ></Component>
+            );
+          })}
           <div className="h-[33vh]" />
           {storyProgress === parts_list.length && (
             <StoryFinishedScreen

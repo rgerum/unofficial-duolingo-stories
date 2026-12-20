@@ -1,5 +1,4 @@
 import React from "react";
-import { produce } from "immer";
 import { shuffle } from "@/lib/shuffle";
 import { playSoundEffect } from "@/lib/sound-effects";
 import { isTypingTarget } from "@/lib/is-typing-target";
@@ -60,68 +59,42 @@ It consists of two columns of buttons. The learner needs to find the right pars.
 - la <> the
  */
 
-function applySelection(currentState: State, action: Action): SelectionResult {
-  let outcome: SelectionOutcome = "noop";
+function applySelection(
+  currentState: State,
+  action: Extract<Action, { type: "select" }>,
+): SelectionResult {
+  const { listIndex, wordIndex, key } = action;
+  const picked = currentState.lists[listIndex][wordIndex];
+  if (picked.state === "right") {
+    return { nextState: currentState, outcome: "noop" };
+  }
 
-  const nextState = produce(currentState, (draftState) => {
-    switch (action.type) {
-      case "select": {
-        // the word in the other group
-        const selectedWord = draftState.lists[[1, 0][action.listIndex]].find(
-          (word) => word.state === "selected",
-        );
-        // the selected word in the current group
-        const selectedWordSame = draftState.lists[action.listIndex].find(
-          (word) => word.state === "selected",
-        );
-        // the newly selected word
-        const newSelectedWord =
-          draftState.lists[action.listIndex][action.wordIndex];
+  const other = currentState.lists[1 - listIndex].find(
+    (word) => word.state === "selected",
+  );
+  const outcome =
+    picked.state === "selected"
+      ? "noop"
+      : !other
+        ? "selected"
+        : other.index === picked.index
+          ? "right"
+          : "wrong";
 
-        // if the newly selected word is already done, skip
-        if (newSelectedWord.state === "right") {
-          return;
-        }
-
-        // if there is a word selected in the current group, we change the selection
-        if (selectedWordSame) {
-          // unselect the old word
-          selectedWordSame.state = "idle";
-
-          // if it's the same word, return
-          if (selectedWordSame.index === newSelectedWord.index) {
-            return;
-          }
-        }
-
-        // if it's the only selected word, select it
-        if (!selectedWord) {
-          newSelectedWord.state = "selected";
-          outcome = "selected";
-        }
-        // if the words match
-        else if (selectedWord.index === newSelectedWord.index) {
-          selectedWord.state = "right";
-          newSelectedWord.state = "right";
-          outcome = "right";
-          draftState.lastMatched = [null, null];
-          draftState.lastMatched[action.listIndex] = newSelectedWord.id;
-          draftState.lastMatched[[1, 0][action.listIndex]] = selectedWord.id;
-        }
-        // if the words do not match
-        else {
-          selectedWord.state = "wrong";
-          selectedWord.key = action.key;
-          newSelectedWord.state = "wrong";
-          newSelectedWord.key = action.key;
-          outcome = "wrong";
-        }
-
-        break;
+  const lists = currentState.lists.map((list) =>
+    list.map((word): Word => {
+      if (word === picked || word === other) {
+        if (outcome === "wrong") return { ...word, state: "wrong", key };
+        return { ...word, state: outcome === "noop" ? "idle" : outcome };
       }
-    }
-  });
-
+      return word.state === "selected" ? { ...word, state: "idle" } : word;
+    }),
+  );
+  const nextState = { ...currentState, lists };
+  if (outcome === "right" && other) {
+    nextState.lastMatched =
+      listIndex === 0 ? [picked.id, other.id] : [other.id, picked.id];
+  }
   return { nextState, outcome };
 }
 

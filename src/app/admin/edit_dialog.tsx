@@ -8,6 +8,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import StandardButton from "@/components/ui/button";
+import { mergeClassName } from "@/components/ui/ui-sdk";
 import { cn } from "@/lib/utils";
 
 export const Root = Dialog;
@@ -41,7 +42,9 @@ export function DialogTitle({
   className,
   ...props
 }: React.ComponentProps<typeof UiDialogTitle>) {
-  return <UiDialogTitle className={cn("mb-4", className)} {...props} />;
+  return (
+    <UiDialogTitle className={mergeClassName("mb-4", className)} {...props} />
+  );
 }
 
 export function DialogDescription({
@@ -49,7 +52,10 @@ export function DialogDescription({
   ...props
 }: React.ComponentProps<typeof UiDialogDescription>) {
   return (
-    <UiDialogDescription className={cn("mt-2.5 mb-5", className)} {...props} />
+    <UiDialogDescription
+      className={mergeClassName("mt-2.5 mb-5", className)}
+      {...props}
+    />
   );
 }
 

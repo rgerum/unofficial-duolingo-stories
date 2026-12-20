@@ -1,4 +1,4 @@
-import dotenv from "dotenv";
+import { loadLocalEnv } from "./lib/load-local-env";
 import { ConvexHttpClient } from "convex/browser";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -503,7 +503,7 @@ function numberDocumentLines(text: string, maxLines = 220) {
 }
 
 async function buildConvexClient(cwd: string) {
-  dotenv.config({ path: resolve(cwd, ".env.local"), quiet: true });
+  loadLocalEnv(cwd);
   const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL || process.env.CONVEX_URL;
   if (!convexUrl) return null;
   return new ConvexHttpClient(convexUrl);
@@ -697,7 +697,7 @@ async function getCandidateContext(
   stories: CandidateStory[];
   documents: CandidateStoryDocument[];
 }> {
-  dotenv.config({ path: resolve(cwd, ".env.local"), quiet: true });
+  loadLocalEnv(cwd);
   const reviewEndpointContext = await getCandidateContextFromReviewEndpoint(
     title,
     body,

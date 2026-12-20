@@ -1,4 +1,4 @@
-import dotenv from "dotenv";
+import { loadLocalEnv } from "./lib/load-local-env";
 import { ConvexHttpClient } from "convex/browser";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -6,7 +6,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { api } from "../convex/_generated/api";
 
-dotenv.config({ path: ".env.local" });
+loadLocalEnv();
 
 type StorySummary = {
   id: number;
