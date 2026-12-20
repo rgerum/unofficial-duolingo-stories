@@ -1,5 +1,8 @@
 const path = require("node:path");
-const { withCn } = require("cn/next");
+const {
+  PHASE_DEVELOPMENT_SERVER,
+  PHASE_PRODUCTION_BUILD,
+} = require("next/constants");
 
 const nextConfig = {
   // next.js config
@@ -86,7 +89,14 @@ const nextConfig = {
   },
 };
 
-module.exports = withCn(nextConfig, {
-  cwd: path.join(__dirname, "src"),
-  out: "lib/cn-tables.ts",
-});
+module.exports = (phase, context) => {
+  if (phase !== PHASE_DEVELOPMENT_SERVER && phase !== PHASE_PRODUCTION_BUILD) {
+    return nextConfig;
+  }
+
+  const { withCn } = require("cn/next");
+  return withCn(nextConfig, {
+    cwd: path.join(__dirname, "src"),
+    out: "lib/cn-tables.ts",
+  })(phase, context);
+};
