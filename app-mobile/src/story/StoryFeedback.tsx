@@ -5,7 +5,13 @@ import BottomSheet, {
 } from "@expo/ui/community/bottom-sheet";
 import { useConvex, useMutation } from "convex/react";
 import React from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { api } from "../api";
 import { Button } from "../components/Button";
 import { Text, TextInput } from "../components/Text";
@@ -22,6 +28,10 @@ import {
   waitForFeedbackConnection,
 } from "./feedbackSubmission";
 import type { StoryElement, StoryElementLine } from "./types";
+
+// Material 3 caps modal sheets at 640dp. Expo's dynamic sizing uses the full
+// window width instead, clipping controls on wider screens.
+const ANDROID_SHEET_MAX_WIDTH = 640;
 
 const feedbackCategories = [
   { label: "Text", value: "Text" },
@@ -161,6 +171,7 @@ export function StoryFeedback({
   const mutation = useMutation(api.storyFeedback.submitStoryFeedback);
   const submitFeedback = submitFeedbackOverride ?? mutation;
   const convex = useConvex();
+  const { width } = useWindowDimensions();
   const { colors } = useTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [open, setOpen] = React.useState(initialOpen);
@@ -278,6 +289,9 @@ export function StoryFeedback({
 
       <BottomSheet
         index={open ? 0 : -1}
+        enableDynamicSizing={
+          Platform.OS !== "android" || width <= ANDROID_SHEET_MAX_WIDTH
+        }
         enablePanDownToClose
         onClose={close}
         backgroundStyle={{ backgroundColor: colors.background }}
