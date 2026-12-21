@@ -21,6 +21,11 @@ import {
 import { HintLookupContext, HintPopupContext } from "./HintPopup";
 import { findHintAtPoint, type HintFragment } from "./HintHitTargets";
 import { challengeLabel } from "./HintTextAccessibility";
+import {
+  clusterHintLines,
+  measurementParts,
+  type HintCluster,
+} from "./HintTextLayout";
 import { buildHintTextTokens, type Token } from "./HintTextTokens";
 import type { ContentWithHints, HideRange } from "./types";
 
@@ -144,104 +149,12 @@ export function shouldUseNativeTextLayout(lang?: string, rtl = false): boolean {
   return Boolean(lang) && !rtl;
 }
 
-let graphemeSegmenter: Intl.Segmenter | undefined;
-
-function getGraphemeSegmenter(): Intl.Segmenter | undefined {
-  if (graphemeSegmenter) return graphemeSegmenter;
-  if (typeof Intl === "undefined" || !("Segmenter" in Intl)) return undefined;
-  graphemeSegmenter = new Intl.Segmenter(undefined, {
-    granularity: "grapheme",
-  });
-  return graphemeSegmenter;
-}
-
-function isCombiningCodePoint(codePoint: number): boolean {
-  return (
-    (codePoint >= 0x0300 && codePoint <= 0x036f) ||
-    (codePoint >= 0x1ab0 && codePoint <= 0x1aff) ||
-    (codePoint >= 0x1dc0 && codePoint <= 0x1dff) ||
-    (codePoint >= 0x20d0 && codePoint <= 0x20ff) ||
-    (codePoint >= 0xfe20 && codePoint <= 0xfe2f) ||
-    (codePoint >= 0x3099 && codePoint <= 0x309a) ||
-    (codePoint >= 0x0c00 && codePoint <= 0x0c04) ||
-    (codePoint >= 0x0c3c && codePoint <= 0x0c56) ||
-    (codePoint >= 0x0c62 && codePoint <= 0x0c63)
-  );
-}
-
-function isVariationSelector(codePoint: number): boolean {
-  return (
-    (codePoint >= 0xfe00 && codePoint <= 0xfe0f) ||
-    (codePoint >= 0xe0100 && codePoint <= 0xe01ef)
-  );
-}
-
-function isEmojiModifier(codePoint: number): boolean {
-  return codePoint >= 0x1f3fb && codePoint <= 0x1f3ff;
-}
-
-function isRegionalIndicator(codePoint: number): boolean {
-  return codePoint >= 0x1f1e6 && codePoint <= 0x1f1ff;
-}
-
-function splitIntoGraphemesFallback(text: string): string[] {
-  const codePoints = Array.from(text);
-  const graphemes: string[] = [];
-  let joinNext = false;
-  let regionalIndicatorRun = 0;
-
-  for (const char of codePoints) {
-    const codePoint = char.codePointAt(0) ?? 0;
-    const lastIndex = graphemes.length - 1;
-    const last = lastIndex >= 0 ? graphemes[lastIndex] : undefined;
-    const appendToLast =
-      last !== undefined &&
-      (joinNext ||
-        codePoint === 0x200d ||
-        isCombiningCodePoint(codePoint) ||
-        isVariationSelector(codePoint) ||
-        isEmojiModifier(codePoint) ||
-        (isRegionalIndicator(codePoint) && regionalIndicatorRun % 2 === 1));
-
-    if (appendToLast) {
-      graphemes[lastIndex] = `${last}${char}`;
-    } else {
-      graphemes.push(char);
-    }
-
-    joinNext = codePoint === 0x200d;
-    regionalIndicatorRun = isRegionalIndicator(codePoint)
-      ? regionalIndicatorRun + 1
-      : 0;
-  }
-
-  return graphemes;
-}
-
-function splitIntoGraphemes(text: string): string[] {
-  if (!text) return [];
-  if (/^\s+$/.test(text)) return [text];
-
-  const segmenter = getGraphemeSegmenter();
-  if (segmenter) {
-    return Array.from(segmenter.segment(text), (part) => part.segment);
-  }
-
-  return splitIntoGraphemesFallback(text);
-}
-
-function shouldMeasureTokenAsGraphemes(text: string): boolean {
-  return /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af]/u.test(text);
-}
-
 function buildNativeSegments(tokens: Token[]): NativeSegment[] {
   const segments: NativeSegment[] = [];
 
   for (const token of tokens) {
     const displayText = getDisplayText(token);
-    const parts = shouldMeasureTokenAsGraphemes(displayText)
-      ? splitIntoGraphemes(displayText)
-      : [displayText];
+    const parts = measurementParts(displayText);
     for (const part of parts) {
       segments.push({
         ...token,
@@ -636,7 +549,7 @@ function HintTokenBox({
           height: event.nativeEvent.layout.height,
         };
       }}
-      style={{ alignSelf: "flex-start", marginBottom: 2 }}
+      style={{ marginBottom: 2 }}
     >
       <Pressable
         accessibilityLabel={token.hidden ? "blank" : undefined}
@@ -720,7 +633,7 @@ function HintPhraseBox({
           height: event.nativeEvent.layout.height,
         };
       }}
-      style={{ alignSelf: "flex-start", marginBottom: 2 }}
+      style={{ marginBottom: 2 }}
     >
       <Pressable
         accessibilityLabel={label}
@@ -1244,7 +1157,9 @@ function NativeHintText({
         {inlineAudio && <Text>{INLINE_AUDIO_SPACE}</Text>}
         {tokens.map((token) => {
           const color = token.hidden
-            ? "transparent"
+            ? // Android can ignore transparent nested spans. Mask immediately,
+              // even before the measured overlay is ready.
+              colors.background
             : token.dimmed
               ? colors.disabled
               : (flatStyle.color ?? colors.text);
@@ -1422,74 +1337,30 @@ export function HintText({
     typeof flatStyle.fontSize === "number" ? flatStyle.fontSize : 19;
   const collapsedSpaceWidth = Math.ceil(fontSize * 0.35);
 
-  // Wrapping happens between flex children. Adjacent word/punctuation tokens
-  // are glued into one atom — the browser never breaks between "det" and "?"
-  // and neither should we. Whitespace becomes trailing margin on the previous
-  // cluster, so a standalone space cannot wrap to the start of the next line.
-  type Atom =
-    | { type: "break" }
-    | { type: "cluster"; tokens: Token[]; trailingSpaceWidth: number };
-  const atoms: Atom[] = [];
-  let afterWhitespace = false;
-  const appendTrailingSpace = (token: Token) => {
-    const last = atoms[atoms.length - 1];
-    if (!last || last.type !== "cluster") return;
-    const collapsedLength = token.text.replace(/\s+/g, " ").length;
-    last.trailingSpaceWidth += collapsedLength * collapsedSpaceWidth;
-    afterWhitespace = true;
-  };
-
-  for (const token of tokens) {
-    if (token.text.includes("\n")) {
-      atoms.push({ type: "break" });
-      afterWhitespace = false;
-      continue;
-    }
-    if (/^\s+$/.test(token.text) && !token.hint) {
-      appendTrailingSpace(token);
-      continue;
-    }
-    const last = atoms[atoms.length - 1];
-    if (last && last.type === "cluster" && !afterWhitespace) {
-      last.tokens.push(token);
-    } else
-      atoms.push({ type: "cluster", tokens: [token], trailingSpaceWidth: 0 });
-    afterWhitespace = false;
-  }
-
   const androidRtlLineBreakPadding =
     Platform.OS === "android" && rtl ? Math.ceil(fontSize * 0) : 0;
 
-  const atomLines = atoms.reduce<Extract<Atom, { type: "cluster" }>[][]>(
-    (lines, atom) => {
-      if (atom.type === "break") lines.push([]);
-      else lines[lines.length - 1]?.push(atom);
-      return lines;
-    },
-    [[]],
-  );
+  const atomLines = clusterHintLines(tokens, collapsedSpaceWidth);
 
-  const renderAtom = (
-    atom: Extract<Atom, { type: "cluster" }>,
-    key: React.Key,
-  ) => {
+  const renderAtom = (atom: HintCluster, key: React.Key) => {
     const hint = atom.tokens.find((token) => token.hint)?.hint;
     const isPhraseHint =
       hint !== undefined &&
       atom.tokens.length > 1 &&
       atom.tokens.every((token) => token.hint === hint);
-    if (isPhraseHint) {
-      return (
-        <View
-          key={key}
-          style={
-            atom.trailingSpaceWidth > 0
-              ? rtl
-                ? { marginLeft: atom.trailingSpaceWidth }
-                : { marginRight: atom.trailingSpaceWidth }
-              : undefined
-          }
-        >
+
+    return (
+      <View
+        key={key}
+        style={{
+          flexDirection: rtl ? "row-reverse" : "row",
+          alignItems: "flex-end",
+          ...(rtl
+            ? { marginLeft: atom.marginWidth }
+            : { marginRight: atom.marginWidth }),
+        }}
+      >
+        {isPhraseHint ? (
           <HintPhraseBox
             tokens={atom.tokens}
             textStyle={flatStyle}
@@ -1499,40 +1370,22 @@ export function HintText({
             popup={popup}
             onLookup={onHintLookup}
           />
-        </View>
-      );
-    }
-
-    if (atom.tokens.length === 1) {
-      return (
-        <View
-          key={key}
-          style={
-            atom.trailingSpaceWidth > 0
-              ? rtl
-                ? { marginLeft: atom.trailingSpaceWidth }
-                : { marginRight: atom.trailingSpaceWidth }
-              : undefined
-          }
-        >
-          {renderBox(atom.tokens[0], key)}
-        </View>
-      );
-    }
-    return (
-      <View
-        key={key}
-        style={{
-          flexDirection: rtl ? "row-reverse" : "row",
-          alignItems: "flex-end",
-          ...(atom.trailingSpaceWidth > 0
-            ? rtl
-              ? { marginLeft: atom.trailingSpaceWidth }
-              : { marginRight: atom.trailingSpaceWidth }
-            : null),
-        }}
-      >
-        {atom.tokens.map((token, tokenIndex) => renderBox(token, tokenIndex))}
+        ) : (
+          atom.tokens.map((token, tokenIndex) => renderBox(token, tokenIndex))
+        )}
+        {/* Keep the blank attached to the preceding word. A plain rule has
+            no font metrics or extra screen-reader label of its own. */}
+        {atom.hiddenSpaceWidth > 0 && (
+          <View
+            aria-hidden
+            style={{
+              width: atom.hiddenSpaceWidth,
+              height: 2,
+              marginBottom: 2,
+              backgroundColor: colors.hiddenUnderline,
+            }}
+          />
+        )}
       </View>
     );
   };
