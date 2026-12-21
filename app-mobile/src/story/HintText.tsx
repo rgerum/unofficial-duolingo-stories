@@ -20,6 +20,7 @@ import {
 } from "./elements/PlayAudioButton";
 import { HintLookupContext, HintPopupContext } from "./HintPopup";
 import { findHintAtPoint, type HintFragment } from "./HintHitTargets";
+import { challengeLabel } from "./HintTextAccessibility";
 import { buildHintTextTokens, type Token } from "./HintTextTokens";
 import type { ContentWithHints, HideRange } from "./types";
 
@@ -638,6 +639,7 @@ function HintTokenBox({
       style={{ alignSelf: "flex-start", marginBottom: 2 }}
     >
       <Pressable
+        accessibilityLabel={token.hidden ? "blank" : undefined}
         disabled={!interactive}
         onPress={(event) => {
           if (!token.hint) return;
@@ -656,6 +658,7 @@ function HintTokenBox({
         }}
       >
         <Text
+          aria-hidden={token.hidden}
           style={[
             textStyle,
             { lineHeight: undefined },
@@ -701,8 +704,9 @@ function HintPhraseBox({
 }) {
   const phraseLayoutRef = React.useRef({ width: 0, height: 0 });
   const hint = tokens.find((token) => token.hint)?.hint;
-  const interactive = Boolean(hint) && !tokens.some((token) => token.hidden);
-  const underline = tokens.some((token) => token.hidden)
+  const label = challengeLabel(tokens);
+  const interactive = Boolean(hint) && !label;
+  const underline = label
     ? colors.hiddenUnderline
     : tokens.some((token) => token.revealed || token.hint)
       ? colors.border
@@ -719,6 +723,7 @@ function HintPhraseBox({
       style={{ alignSelf: "flex-start", marginBottom: 2 }}
     >
       <Pressable
+        accessibilityLabel={label}
         disabled={!interactive}
         onPress={(event) => {
           if (!hint) return;
@@ -736,6 +741,7 @@ function HintPhraseBox({
         }}
       >
         <View
+          aria-hidden={!!label}
           style={{
             flexDirection: rtl ? "row-reverse" : "row",
             alignItems: "flex-end",
@@ -1025,6 +1031,8 @@ function NativeHintText({
   const popup = React.useContext(HintPopupContext);
   const onHintLookup = React.useContext(HintLookupContext);
   const containerRef = React.useRef<ViewInstance>(null);
+  const label = challengeLabel(tokens);
+  const playAudio = label ? inlineAudio?.onPress : undefined;
   const measurementSegments = React.useMemo(() => {
     const segments = buildNativeSegments(tokens);
     if (!inlineAudio) return segments;
@@ -1158,6 +1166,23 @@ function NativeHintText({
   return (
     <View
       ref={containerRef}
+      accessible={!!label}
+      accessibilityLabel={label}
+      accessibilityRole={playAudio ? "button" : undefined}
+      accessibilityHint={playAudio ? "Play audio" : undefined}
+      onAccessibilityTap={playAudio}
+      accessibilityActions={
+        playAudio && Platform.OS === "android"
+          ? [{ name: "activate" }]
+          : undefined
+      }
+      onAccessibilityAction={
+        playAudio
+          ? (event) => {
+              if (event.nativeEvent.actionName === "activate") playAudio();
+            }
+          : undefined
+      }
       style={[
         {
           minWidth: 0,
@@ -1167,7 +1192,9 @@ function NativeHintText({
         containerStyle,
       ]}
     >
+      {/* Native text flattens its spans, so expose only the masked label above. */}
       <Text
+        aria-hidden={!!label}
         onPress={hintFragments.length > 0 ? handleTextPress : undefined}
         suppressHighlighting
         onLayout={(event) => {
@@ -1248,6 +1275,7 @@ function NativeHintText({
         drawRangeDebug={debugNativeLayout}
       />
       <View
+        aria-hidden
         pointerEvents="none"
         style={{
           position: "absolute",
