@@ -49,28 +49,44 @@
 }
 
 @layer components {
-  .story-hint-underline {
-    --story-hint-underline: var(--underline-dashed);
-
-    padding-bottom: 5px;
-    outline-color: var(--tooltip-border);
+  /* Paint behind the same inline text box for regular and revealed hints. */
+  .story-hint-underline,
+  .story-challenge-blank {
+    line-height: 1.7;
+    padding-bottom: 3px;
+    background-position: left bottom;
+    background-repeat: repeat-x;
   }
 
-  .story-hint-underline::after {
-    position: absolute;
-    right: 0.18em;
-    bottom: 5px;
-    left: 0.18em;
-    height: 2px;
-    background-image: linear-gradient(
-      to right,
-      var(--story-hint-underline) 60%,
-      transparent 0%
-    );
-    background-repeat: repeat-x;
-    background-size: 5px 2px;
+  /* Inset the dots once per translation, without moving the glyphs. */
+  .story-hint-underline {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .story-hint-underline::before {
     content: "";
+    position: absolute;
+    inset-inline: min(0.23em, 18%);
+    bottom: 0;
+    height: 3px;
+    z-index: -1;
     pointer-events: none;
+    background-repeat: round no-repeat;
+    background-image: radial-gradient(
+      circle,
+      var(--story-hint-underline, var(--underline-dashed)) 1px,
+      transparent 1.4px
+    );
+    background-size: 7px 3px;
+  }
+
+  .story-challenge-blank {
+    background-image: linear-gradient(
+      var(--underline-solid),
+      var(--underline-solid)
+    );
+    background-size: 100% 2px;
   }
 }
 

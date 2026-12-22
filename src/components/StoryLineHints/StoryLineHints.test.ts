@@ -59,3 +59,70 @@ test("hides the challenge gap from screen readers until it's revealed", () => {
   assert.match(spoken(revealed), /een/);
   assert.match(spoken(revealed), /examen/);
 });
+
+test("Thai blanks stop at the exact answer boundaries without spaces", () => {
+  const prefix = "บางทีอาจจะอยู่";
+  const answer = "ในกระเป๋าเสื้อโค้ต";
+  const suffix = "ตัวเก่าของผม";
+  const html = renderToStaticMarkup(
+    React.createElement(StoryLineHints, {
+      content: { text: prefix + answer + suffix, hintMap: [] },
+      hideRangesForChallenge: [
+        { start: prefix.length, end: prefix.length + answer.length },
+      ],
+    }),
+  );
+  assert.match(html, /aria-hidden="true">ในกระเป๋าเสื้อโค้ต<\/span>/);
+  assert.match(html, />บางทีอาจจะอยู่<\/span>/);
+  assert.match(html, />ตัวเก่าของผม<\/span>/);
+});
+
+test("Japanese hints and progressive reveals share dots, with only the remaining answer masked", () => {
+  const render = (unhide: number) =>
+    renderToStaticMarkup(
+      React.createElement(StoryLineHints, {
+        content: {
+          text: "古いコートの中",
+          hintMap: [
+            { rangeFrom: 0, rangeTo: 1, hintIndex: 0 },
+            { rangeFrom: 2, rangeTo: 6, hintIndex: 1 },
+          ],
+          hints: ["old", "inside the coat"],
+        },
+        hideRangesForChallenge: [{ start: 2, end: 7 }],
+        unhide,
+      }),
+    );
+  const partial = render(5);
+  assert.match(partial, /data-revealed="true">コート<\/span>/);
+  assert.match(partial, /aria-hidden="true">の中<\/span>/);
+  const full = render(-1);
+  for (const text of ["古い", "コートの中"])
+    assert.match(
+      full,
+      new RegExp('class="story-hint-underline"><span[^>]*>' + text + "<"),
+    );
+  assert.doesNotMatch(full, /aria-hidden="true">の中/);
+});
+
+test("each translation gets one inset underline, including multiword hints", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(StoryLineHints, {
+      content: {
+        text: "New York City",
+        hintMap: [
+          { rangeFrom: 0, rangeTo: 7, hintIndex: 0 },
+          { rangeFrom: 9, rangeTo: 12, hintIndex: 1 },
+        ],
+        hints: ["Nueva York", "ciudad"],
+      },
+      hideRangesForChallenge: [{ start: 0, end: 8 }],
+      unhide: -1,
+    }),
+  );
+  assert.equal(html.match(/story-hint-underline/g)?.length, 2);
+  assert.match(
+    html,
+    /class="story-hint-underline"><span[^>]*>New<\/span><span[^>]*> <\/span><span[^>]*>York<\/span><\/span>/,
+  );
+});

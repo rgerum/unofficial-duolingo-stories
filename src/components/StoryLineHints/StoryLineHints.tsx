@@ -4,21 +4,6 @@ import type { EditorStateType } from "@/app/editor/story/[story]/editor_state";
 import { splitDisplayText } from "@/lib/text/tokenization";
 import { cn } from "@/lib/utils";
 
-const underlineBaseStyle: CSSProperties = {
-  backgroundPosition: "0 100%",
-  backgroundRepeat: "repeat-x",
-  backgroundSize: "5px 2px",
-  lineHeight: "2em",
-  paddingBottom: "5px",
-};
-const revealedUnderlineStyle: CSSProperties = {
-  backgroundImage:
-    "linear-gradient(to right, var(--underline-dashed) 60%, rgba(255, 255, 255, 0) 0%)",
-};
-const hiddenUnderlineStyle: CSSProperties = {
-  backgroundImage:
-    "linear-gradient(to right, var(--underline-solid) 60%, var(--underline-solid) 60%)",
-};
 const editorHintContainerStyle: CSSProperties = {
   maxWidth: "100%",
   borderInlineStart: "1px solid #bfbfbf",
@@ -174,32 +159,44 @@ function StoryLineHints({
         hints: undefined,
         hints_pronunciation: undefined,
       };
-  let hideRangesForChallengeEntry = hideRangesForChallenge
-    ? hideRangesForChallenge[0]
-    : hideRangesForChallenge;
-
-  if (hideRangesForChallengeEntry) {
-    if (unhide === -1) hideRangesForChallengeEntry = undefined;
-    else if (unhide && unhide > hideRangesForChallengeEntry.start)
-      hideRangesForChallengeEntry = {
-        start: unhide,
-        end: Math.max(hideRangesForChallengeEntry.end, unhide),
-      };
-  }
+  const answer = hideRangesForChallenge?.[0];
+  const hiddenRange =
+    answer && unhide !== -1
+      ? {
+          start: Math.max(answer.start, unhide ?? answer.start),
+          end: answer.end,
+        }
+      : undefined;
   const editor = editorState;
 
   const showTrans = showTranslationsInline ?? false;
 
-  function getOverlap(
-    start1: number,
-    end1: number,
-    start2: number,
-    end2: number,
+  // Word separators alone cannot delimit answers in scripts such as Thai.
+  // All offsets here are exclusive at the end, including progressive reveals.
+  const boundaries = new Set<number>();
+  for (const { start, end } of hideRangesForChallenge ?? []) {
+    boundaries.add(start);
+    boundaries.add(end);
+  }
+  if (hiddenRange && hiddenRange.start < hiddenRange.end)
+    boundaries.add(hiddenRange.start);
+  const cuts = [...boundaries].sort((a, b) => a - b);
+
+  function overlaps(
+    start: number,
+    end: number,
+    range: { start: number; end: number } | undefined,
   ) {
-    if (start2 === end2) return false;
-    if (start2 === undefined || end2 === undefined) return false;
-    if (start1 <= start2 && start2 < end1) return true;
-    return start2 <= start1 && start1 < end2;
+    return (
+      !!range &&
+      range.start < range.end &&
+      start < range.end &&
+      range.start < end
+    );
+  }
+
+  function wasHidden(start: number, end: number) {
+    return hideRangesForChallenge?.some((range) => overlaps(start, end, range));
   }
 
   // The hidden phrase stays in the page, invisible, so the blank keeps its
@@ -207,46 +204,28 @@ function StoryLineHints({
   // and they hear one "…" for the gap instead.
   let gapPlaceholderAdded = false;
 
-  function addWord2(start: number, end: number) {
-    const was_hidden_for_challenge = hideRangesForChallenge?.some((range) =>
-      getOverlap(start, end, range.start, range.end),
-    );
-    let is_hidden: boolean | undefined | "editor" =
-      hideRangesForChallengeEntry !== undefined &&
-      getOverlap(
-        start,
-        end,
-        hideRangesForChallengeEntry.start,
-        hideRangesForChallengeEntry.end,
-      )
-        ? true
-        : undefined;
-    if (is_hidden && editor) is_hidden = "editor";
+  function renderPiece(start: number, end: number, groupHint: boolean) {
+    const was_hidden_for_challenge = wasHidden(start, end);
+    const is_hidden = overlaps(start, end, hiddenRange)
+      ? editor
+        ? "editor"
+        : true
+      : undefined;
     const style: CSSProperties = {};
-    //TODO
-    //if(is_hidden && window.view)
-    //    style.color = "#afafaf";
     if (audioRange && audioRange < start) style.opacity = 0.5;
-    if (was_hidden_for_challenge && !is_hidden) {
-      Object.assign(style, revealedUnderlineStyle);
-    }
-    if (is_hidden) {
-      Object.assign(style, hiddenUnderlineStyle);
-    }
 
     const returns = [
       <span
         className={cn(
           "select-text",
-          is_hidden === true && "select-none text-[var(--body-background)]",
+          is_hidden
+            ? "story-challenge-blank"
+            : !groupHint && was_hidden_for_challenge && "story-hint-underline",
+          is_hidden === true && "select-none text-transparent",
           is_hidden === "editor" && "opacity-70",
         )}
         key={start + " " + end}
-        style={
-          was_hidden_for_challenge || is_hidden
-            ? { ...underlineBaseStyle, ...style }
-            : style
-        }
+        style={style}
         data-hidden={is_hidden}
         data-revealed={
           was_hidden_for_challenge && !is_hidden ? true : undefined
@@ -270,22 +249,22 @@ function StoryLineHints({
     return returns;
   }
 
-  function addSplitWord(start: number, end: number) {
-    let parts = splitDisplayText(visibleContent.text.substring(start, end));
-    if (parts[0] === "") parts.splice(0, 1);
-    if (parts[parts.length - 1] === "") parts.pop();
-
-    if (parts.length === 1) {
-      return addWord2(start, end);
-      //addWord(dom, start, end);
-      //return dom;
+  function addSplitWord(start: number, end: number, groupHint = false) {
+    const elements = [];
+    let cursor = start;
+    for (const part of splitDisplayText(
+      visibleContent.text.substring(start, end),
+    )) {
+      if (!part) continue;
+      const next = cursor + part.length;
+      for (const cut of cuts) {
+        if (cut <= cursor || cut >= next) continue;
+        elements.push(...renderPiece(cursor, cut, groupHint));
+        cursor = cut;
+      }
+      elements.push(...renderPiece(cursor, next, groupHint));
+      cursor = next;
     }
-    let elements = [];
-    for (let p of parts) {
-      for (let w of addWord2(start, start + p.length)) elements.push(w);
-      start += p.length;
-    }
-    // <span className="word">{content.text.substring(text_pos, hint.rangeFrom)}</span>
     return elements;
   }
 
@@ -299,17 +278,8 @@ function StoryLineHints({
     //addSplitWord(dom.append("span").attr("class", "word"), text_pos, hint.rangeFrom);
 
     // add the text with the hint
-    let is_hidden =
-      hideRangesForChallengeEntry !== undefined &&
-      getOverlap(
-        hint.rangeFrom,
-        hint.rangeTo,
-        hideRangesForChallengeEntry.start,
-        hideRangesForChallengeEntry.end,
-      )
-        ? true
-        : undefined;
-    if (editor) is_hidden = false;
+    const hintEnd = hint.rangeTo + 1;
+    const is_hidden = !editor && overlaps(hint.rangeFrom, hintEnd, hiddenRange);
     const hint_translation = visibleContent.hints?.[hint.hintIndex];
     const hint_pronunciation =
       visibleContent.hints_pronunciation?.[hint.hintIndex];
@@ -317,42 +287,38 @@ function StoryLineHints({
     const has_translation_hint = Boolean(hint_translation);
     const isInteractive =
       focusableHints && !is_hidden && !showTrans && has_translation_hint;
-    const was_hidden_for_challenge = hideRangesForChallenge?.some((range) =>
-      getOverlap(hint.rangeFrom, hint.rangeTo + 1, range.start, range.end),
-    );
-    const hintUnderline =
-      !showTrans &&
-      has_translation_hint &&
-      !is_hidden &&
-      !was_hidden_for_challenge
-        ? "hint"
-        : undefined;
-
-    const word_content = hint_pronunciation ? (
-      <span className="group/pronunciation relative inline-block">
-        {addSplitWord(hint.rangeFrom, hint.rangeTo + 1)}
-        <span
-          className={cn(
-            "pointer-events-none invisible absolute whitespace-nowrap leading-none opacity-0 transition-opacity duration-200",
-            !is_hidden &&
-              "group-hover/tooltip:visible group-hover/tooltip:opacity-95",
-            !is_hidden &&
-              "group-focus-within/tooltip:visible group-focus-within/tooltip:opacity-95",
-            showTrans &&
-              "group-hover/editorhint:visible group-hover/editorhint:opacity-95",
-            showTrans &&
-              "group-focus-within/editorhint:visible group-focus-within/editorhint:opacity-95",
-            "group-hover/pronunciation:visible group-hover/pronunciation:opacity-95",
-            "group-focus-within/pronunciation:visible group-focus-within/pronunciation:opacity-95",
-          )}
-          style={pronunciationStyle}
-        >
-          {hint_pronunciation}
-        </span>
-      </span>
+    const was_hidden_for_challenge = wasHidden(hint.rangeFrom, hintEnd);
+    const groupHint = !showTrans && has_translation_hint && !is_hidden;
+    const pieces = addSplitWord(hint.rangeFrom, hintEnd, groupHint);
+    const words = groupHint ? (
+      <span className="story-hint-underline">{pieces}</span>
     ) : (
-      addSplitWord(hint.rangeFrom, hint.rangeTo + 1)
+      pieces
     );
+    const word_content =
+      hint_pronunciation && !is_hidden ? (
+        <span className="group/pronunciation relative inline-block">
+          {words}
+          <span
+            className={cn(
+              "pointer-events-none invisible absolute whitespace-nowrap leading-none opacity-0 transition-opacity duration-200",
+              "group-hover/tooltip:visible group-hover/tooltip:opacity-95",
+              "group-focus-within/tooltip:visible group-focus-within/tooltip:opacity-95",
+              showTrans &&
+                "group-hover/editorhint:visible group-hover/editorhint:opacity-95",
+              showTrans &&
+                "group-focus-within/editorhint:visible group-focus-within/editorhint:opacity-95",
+              "group-hover/pronunciation:visible group-hover/pronunciation:opacity-95",
+              "group-focus-within/pronunciation:visible group-focus-within/pronunciation:opacity-95",
+            )}
+            style={pronunciationStyle}
+          >
+            {hint_pronunciation}
+          </span>
+        </span>
+      ) : (
+        words
+      );
     const hintContainerClassName = is_hidden
       ? ""
       : showTrans
@@ -362,7 +328,6 @@ function StoryLineHints({
         : has_translation_hint
           ? cn(
               "group/tooltip relative inline-block align-baseline",
-              hintUnderline && "story-hint-underline",
               "focus:outline-none focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2",
             )
           : "";
@@ -405,7 +370,7 @@ function StoryLineHints({
               ) : null}
             </span>
           ) : null
-        ) : has_translation_hint ? (
+        ) : has_translation_hint && !is_hidden ? (
           <span
             className={hintTextClassName}
             data-hint-tooltip

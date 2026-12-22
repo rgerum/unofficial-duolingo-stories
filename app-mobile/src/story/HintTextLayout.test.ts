@@ -1,5 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
-import { clusterHintLines, measurementParts } from "./HintTextLayout";
+import {
+  clusterHintLines,
+  measurementParts,
+  hintDotCenters,
+  underlineGroupKey,
+} from "./HintTextLayout";
 import { buildHintTextTokens } from "./HintTextTokens";
 
 describe("tokenized line layout", () => {
@@ -52,5 +57,45 @@ describe("native measurement", () => {
   test("keeps CJK clusters intact and measures Latin words as units", () => {
     expect(measurementParts("か\u3099車")).toEqual(["か\u3099", "車"]);
     expect(measurementParts("hello")).toEqual(["hello"]);
+  });
+});
+
+describe("translation hint gaps", () => {
+  test("uses symmetric web insets even for a single CJK character", () => {
+    expect(hintDotCenters(19, 19)).toEqual([
+      expect.closeTo(6.46),
+      expect.closeTo(12.54),
+    ]);
+    const dots = hintDotCenters(57, 19);
+    expect(dots).toHaveLength(7);
+    expect(dots[0]).toBeCloseTo(7.82);
+    expect(dots.at(-1)).toBeCloseTo(57 - 7.82);
+    expect(hintDotCenters(6, 19)).toEqual([3]);
+  });
+
+  test("preserves one group per translation after reveal and one continuous blank before", () => {
+    const groups = (unhide: number) =>
+      buildHintTextTokens({
+        content: {
+          text: "New York市",
+          hintMap: [
+            { rangeFrom: 0, rangeTo: 7, hintIndex: 0 },
+            { rangeFrom: 8, rangeTo: 8, hintIndex: 1 },
+          ],
+          hints: ["Nueva York", "city"],
+        },
+        hideRangesForChallenge: [{ start: 0, end: 9 }],
+        showHints: true,
+        unhide,
+      }).map(underlineGroupKey);
+    const revealed = groups(-1);
+    expect(revealed).toEqual([
+      revealed[0],
+      revealed[0],
+      revealed[0],
+      revealed[3],
+    ]);
+    expect(revealed[0]).not.toBe(revealed[3]);
+    expect(new Set(groups(0)).size).toBe(1);
   });
 });

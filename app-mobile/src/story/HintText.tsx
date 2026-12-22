@@ -23,22 +23,21 @@ import { findHintAtPoint, type HintFragment } from "./HintHitTargets";
 import { challengeLabel } from "./HintTextAccessibility";
 import {
   clusterHintLines,
+  hintDotCenters,
+  underlineGroupKey,
   measurementParts,
   type HintCluster,
 } from "./HintTextLayout";
 import { buildHintTextTokens, type Token } from "./HintTextTokens";
 import type { ContentWithHints, HideRange } from "./types";
 
-// Web-parity text renderer (StoryLineHints): hinted words get a dashed
-// underline with a gap below the text, challenge-hidden words a solid
-// underline with invisible text. RN's textDecoration can't draw offset
-// dashes, so the text is laid out as a wrapping row of word tokens whose
-// underlines are real (dashed) bottom borders.
-
+// Draw hint dots behind the glyphs. Challenge masks and solid blanks stay
+// above native text so even platforms that ignore span opacity hide answers.
+const MIN_HINT_LINE_HEIGHT_RATIO = 1.65;
+const TOKEN_UNDERLINE_HEIGHT = 4;
 const WRAPPED_LINE_GAP = 3;
-const UNDERLINE_EDGE_INSET = 2;
+const BLANK_EDGE_INSET = 2;
 const UNDERLINE_DOT_RADIUS = 1.2;
-const UNDERLINE_DOT_GAP = 7;
 const INLINE_AUDIO_SPACE = "\u2002";
 const UNDERLINE_BASELINE_GAP = 4;
 const UNDERLINE_BOTTOM_INSET = 2;
@@ -161,11 +160,7 @@ function buildNativeSegments(tokens: Token[]): NativeSegment[] {
         text: part,
         key: `${token.start}:${segments.length}`,
         tokenKey: `${token.start}:${token.text}`,
-        underlineGroupKey: token.hidden
-          ? token.hiddenGroupKey
-          : token.revealed
-            ? `revealed:${token.start}`
-            : token.hintGroupKey,
+        underlineGroupKey: underlineGroupKey(token),
       });
     }
   }
@@ -337,6 +332,8 @@ function getBaselineY(segment: ComputedSegment) {
 }
 
 function getUnderlineY(segment: ComputedSegment) {
+  if (!segment.hidden)
+    return segment.y + segment.height - UNDERLINE_BOTTOM_INSET;
   const baselineY = getBaselineY(segment);
   const preferredY = baselineY + UNDERLINE_BASELINE_GAP;
   const minY = segment.y + UNDERLINE_BOTTOM_INSET;
@@ -400,13 +397,8 @@ function buildUnderlineSegments({
       continue;
     segmentsToDraw.push({
       key: segment.key,
-      x1: segment.x + UNDERLINE_EDGE_INSET,
-      x2:
-        segment.x +
-        Math.max(
-          segment.width - UNDERLINE_EDGE_INSET,
-          UNDERLINE_EDGE_INSET * 2,
-        ),
+      x1: segment.x,
+      x2: segment.x + segment.width,
       y: getUnderlineY(segment),
       color: underline,
       dotted: !segment.hidden,
@@ -420,8 +412,8 @@ function buildUnderlineSegments({
   for (const segment of hiddenGroupSpans.values()) {
     segmentsToDraw.push({
       ...segment,
-      x1: segment.x1 + UNDERLINE_EDGE_INSET,
-      x2: segment.x2 - UNDERLINE_EDGE_INSET,
+      x1: segment.x1 + BLANK_EDGE_INSET,
+      x2: segment.x2 - BLANK_EDGE_INSET,
     });
   }
 
@@ -519,6 +511,73 @@ function buildDebugBaselines(
   return Array.from(baselines.values());
 }
 
+function HintDots({
+  x1,
+  x2,
+  y,
+  color,
+  fontSize = 19,
+}: {
+  x1: number;
+  x2: number;
+  y: number;
+  color: string;
+  fontSize?: number;
+}) {
+  return hintDotCenters(x2 - x1, fontSize).map((center, index) => (
+    <Circle
+      key={index}
+      cx={x1 + center}
+      cy={y}
+      r={UNDERLINE_DOT_RADIUS}
+      fill={color}
+    />
+  ));
+}
+
+function TokenUnderline({
+  color,
+  hidden,
+  fontSize,
+}: {
+  color: string;
+  hidden: boolean;
+  fontSize?: number;
+}) {
+  const [width, setWidth] = React.useState(0);
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: TOKEN_UNDERLINE_HEIGHT,
+      }}
+      onLayout={
+        hidden ? undefined : (event) => setWidth(event.nativeEvent.layout.width)
+      }
+    >
+      {hidden ? (
+        <View style={{ marginTop: 2, height: 2, backgroundColor: color }} />
+      ) : (
+        width > 0 && (
+          <Svg style={StyleSheet.absoluteFill}>
+            <HintDots
+              x1={0}
+              x2={width}
+              fontSize={fontSize}
+              y={TOKEN_UNDERLINE_HEIGHT / 2}
+              color={color}
+            />
+          </Svg>
+        )
+      )}
+    </View>
+  );
+}
+
 function HintTokenBox({
   token,
   displayText,
@@ -552,6 +611,7 @@ function HintTokenBox({
       style={{ marginBottom: 2 }}
     >
       <Pressable
+        style={{ paddingBottom: TOKEN_UNDERLINE_HEIGHT }}
         accessibilityLabel={token.hidden ? "blank" : undefined}
         disabled={!interactive}
         onPress={(event) => {
@@ -570,6 +630,13 @@ function HintTokenBox({
           });
         }}
       >
+        {underline && (
+          <TokenUnderline
+            fontSize={textStyle.fontSize}
+            color={underline}
+            hidden={token.hidden}
+          />
+        )}
         <Text
           aria-hidden={token.hidden}
           style={[
@@ -581,18 +648,6 @@ function HintTokenBox({
         >
           {displayText}
         </Text>
-        <View style={{ height: 2, marginTop: -2, overflow: "hidden" }}>
-          {underline && (
-            <View
-              style={{
-                height: 8,
-                borderWidth: 2,
-                borderStyle: token.hidden ? "solid" : "dotted",
-                borderColor: underline,
-              }}
-            />
-          )}
-        </View>
       </Pressable>
     </View>
   );
@@ -636,6 +691,7 @@ function HintPhraseBox({
       style={{ marginBottom: 2 }}
     >
       <Pressable
+        style={{ paddingBottom: TOKEN_UNDERLINE_HEIGHT }}
         accessibilityLabel={label}
         disabled={!interactive}
         onPress={(event) => {
@@ -653,6 +709,13 @@ function HintPhraseBox({
           });
         }}
       >
+        {underline && (
+          <TokenUnderline
+            fontSize={textStyle.fontSize}
+            color={underline}
+            hidden={!!label}
+          />
+        )}
         <View
           aria-hidden={!!label}
           style={{
@@ -685,20 +748,6 @@ function HintPhraseBox({
             );
           })}
         </View>
-        <View style={{ height: 2, marginTop: -2, overflow: "hidden" }}>
-          {underline && (
-            <View
-              style={{
-                height: 8,
-                borderWidth: 2,
-                borderStyle: tokens.some((token) => token.hidden)
-                  ? "solid"
-                  : "dotted",
-                borderColor: underline,
-              }}
-            />
-          )}
-        </View>
       </Pressable>
     </View>
   );
@@ -711,7 +760,6 @@ function NativeHintOverlay({
   underlineSegments,
   colors,
   drawCovers = true,
-  drawUnderlines = true,
   drawRangeDebug = false,
 }: {
   hiddenCovers: HiddenCover[];
@@ -720,7 +768,6 @@ function NativeHintOverlay({
   underlineSegments: UnderlineSegment[];
   colors: ThemeColors;
   drawCovers?: boolean;
-  drawUnderlines?: boolean;
   drawRangeDebug?: boolean;
 }) {
   return (
@@ -881,42 +928,19 @@ function NativeHintOverlay({
             </SvgText>
           </React.Fragment>
         ))}
-      {drawUnderlines &&
-        underlineSegments.map((segment) => (
-          <React.Fragment key={segment.key}>
-            {segment.dotted ? (
-              Array.from({
-                length: Math.max(
-                  1,
-                  Math.floor((segment.x2 - segment.x1) / UNDERLINE_DOT_GAP) + 1,
-                ),
-              }).map((_, index) => {
-                const cx = Math.min(
-                  segment.x2,
-                  segment.x1 + index * UNDERLINE_DOT_GAP,
-                );
-                return (
-                  <Circle
-                    key={`${segment.key}:${index}`}
-                    cx={cx}
-                    cy={segment.y}
-                    r={UNDERLINE_DOT_RADIUS}
-                    fill={segment.color}
-                  />
-                );
-              })
-            ) : (
-              <Line
-                x1={segment.x1}
-                x2={segment.x2}
-                y1={segment.y}
-                y2={segment.y}
-                stroke={segment.color}
-                strokeWidth={2}
-              />
-            )}
-          </React.Fragment>
-        ))}
+      {underlineSegments.map((segment) =>
+        segment.dotted ? null : (
+          <Line
+            key={segment.key}
+            x1={segment.x1}
+            x2={segment.x2}
+            y1={segment.y}
+            y2={segment.y}
+            stroke={segment.color}
+            strokeWidth={2}
+          />
+        ),
+      )}
     </Svg>
   );
 }
@@ -1105,6 +1129,22 @@ function NativeHintText({
         containerStyle,
       ]}
     >
+      {underlineSegments.some((segment) => segment.dotted) && (
+        <Svg pointerEvents="none" style={StyleSheet.absoluteFill}>
+          {underlineSegments.map((segment) =>
+            segment.dotted ? (
+              <HintDots
+                fontSize={flatStyle.fontSize}
+                key={segment.key}
+                x1={segment.x1}
+                x2={segment.x2}
+                y={segment.y}
+                color={segment.color}
+              />
+            ) : null,
+          )}
+        </Svg>
+      )}
       {/* Native text flattens its spans, so expose only the masked label above. */}
       <Text
         aria-hidden={!!label}
@@ -1132,6 +1172,13 @@ function NativeHintText({
           flatStyle,
           {
             minWidth: 0,
+            // Reserve room for descenders and dots on every wrapped line.
+            lineHeight: Math.max(
+              flatStyle.lineHeight ?? 0,
+              Math.ceil(
+                (flatStyle.fontSize ?? 19) * MIN_HINT_LINE_HEIGHT_RATIO,
+              ),
+            ),
             writingDirection: rtl ? "rtl" : "ltr",
             textAlign: centered ? "center" : "auto",
             alignSelf: fillLineWidth ? "stretch" : "flex-start",
@@ -1181,14 +1228,18 @@ function NativeHintText({
           );
         })}
       </Text>
-      <NativeHintOverlay
-        hiddenCovers={hiddenCovers}
-        debugRects={debugRects}
-        debugBaselines={debugBaselines}
-        underlineSegments={underlineSegments}
-        colors={colors}
-        drawRangeDebug={debugNativeLayout}
-      />
+      {(debugNativeLayout ||
+        hiddenCovers.length > 0 ||
+        underlineSegments.some((segment) => !segment.dotted)) && (
+        <NativeHintOverlay
+          hiddenCovers={hiddenCovers}
+          debugRects={debugRects}
+          debugBaselines={debugBaselines}
+          underlineSegments={underlineSegments}
+          colors={colors}
+          drawRangeDebug={debugNativeLayout}
+        />
+      )}
       <View
         aria-hidden
         pointerEvents="none"

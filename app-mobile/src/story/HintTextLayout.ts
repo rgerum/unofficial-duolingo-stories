@@ -1,5 +1,27 @@
 import type { Token } from "./HintTextTokens";
 
+export function underlineGroupKey(token: Token) {
+  if (token.hidden) return token.hiddenGroupKey;
+  return (
+    token.hintGroupKey ??
+    (token.revealed ? `revealed:${token.start}` : undefined)
+  );
+}
+
+// Match web's .story-hint-underline inset and background-repeat: round.
+// Each tile has one centered dot, so both ends get the same clearance.
+export function hintDotCenters(width: number, fontSize: number) {
+  if (width <= 0) return [];
+  const inset = Math.min(fontSize * 0.23, width * 0.18);
+  const available = width - 2 * inset;
+  const count = Math.max(1, Math.round(available / 7));
+  const step = available / count;
+  return Array.from(
+    { length: count },
+    (_, index) => inset + (index + 0.5) * step,
+  );
+}
+
 let graphemeSegmenter: Intl.Segmenter | undefined;
 
 function getGraphemeSegmenter(): Intl.Segmenter | undefined {
