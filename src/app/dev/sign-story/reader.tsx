@@ -14,6 +14,7 @@ import { Captions, Play, Pause, RotateCcw } from "lucide-react";
 import StoryTitlePage from "@/components/StoryTitlePage";
 import StoryProgress, { type StorySettings } from "@/components/StoryProgress";
 import { story, steps, type Clip } from "./story";
+import InteractiveLine from "./interactive/line";
 import Button from "@/components/ui/button";
 
 function Player({
@@ -182,7 +183,9 @@ function Player({
 
 type Playback = {
   selected?: Clip;
-  play: (clip: Clip) => void;
+  interactive: boolean;
+  request?: { clip: Clip; index: number; phrase?: number };
+  play: (clip: Clip, phrase?: number) => void;
   src: string;
   english: boolean;
   pinned: boolean;
@@ -194,6 +197,16 @@ function SignedLine({ clip, children }: { clip: Clip; children: ReactNode }) {
   const [show, setShow] = useState(false);
   if (!playback) return children;
   const { selected, pinned, play, src, english } = playback;
+  if (playback.interactive)
+    return (
+      <InteractiveLine
+        clip={clip}
+        src={src}
+        expanded={selected === clip}
+        request={selected === clip ? playback.request : undefined}
+        onReplay={(phrase) => play(clip, phrase)}
+      />
+    );
   if (!pinned && selected === clip)
     return (
       <>
@@ -254,18 +267,20 @@ function VideoLayout({
   children,
   src,
   pinned,
+  interactive,
   index,
   right,
 }: {
   children: ReactNode;
   src: string;
   pinned: boolean;
+  interactive: boolean;
   index: number;
   right: boolean;
 }) {
   const [english, setEnglish] = useState(true);
   const replayRef = useRef<() => void>(null);
-  const [replay, setReplay] = useState<{ index: number; clip: Clip }>();
+  const [replay, setReplay] = useState<Playback["request"]>();
   const current = steps[index - 1];
   const active = current && "speaker" in current ? current : undefined;
   const selected =
@@ -277,12 +292,22 @@ function VideoLayout({
               .slice(0, index)
               .findLast((item): item is Clip => "speaker" in item)
           : undefined));
-  function play(clip: Clip) {
+  function play(clip: Clip, phrase?: number) {
     if (clip === selected && pinned) replayRef.current?.();
-    else setReplay({ clip, index });
+    else setReplay({ clip, index, phrase });
   }
   return (
-    <PlaybackContext.Provider value={{ src, english, pinned, selected, play }}>
+    <PlaybackContext.Provider
+      value={{
+        src,
+        english,
+        pinned,
+        selected,
+        play,
+        interactive,
+        request: replay?.index === index ? replay : undefined,
+      }}
+    >
       {pinned && selected ? (
         <div
           className={`fixed inset-x-0 top-[106px] bottom-[148px] mx-auto grid max-w-[990px] grid-cols-[45%_1fr] gap-10 px-8 max-[800px]:bottom-[100px] max-[760px]:grid-cols-1 max-[760px]:grid-rows-[auto_minmax(0,1fr)] max-[760px]:gap-2 max-[760px]:px-4 max-[500px]:top-[60px] ${right ? "max-[500px]:bottom-[156px]" : ""}`}
@@ -311,7 +336,13 @@ function VideoLayout({
   );
 }
 
-export default function SignStory({ pinned = false }: { pinned?: boolean }) {
+export default function SignStory({
+  pinned = false,
+  interactive = false,
+}: {
+  pinned?: boolean;
+  interactive?: boolean;
+}) {
   const [src, setSrc] = useState("");
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
@@ -406,6 +437,7 @@ export default function SignStory({ pinned = false }: { pinned?: boolean }) {
         renderContent={(children, index, status) => (
           <VideoLayout
             src={src}
+            interactive={interactive}
             index={index}
             pinned={pinned}
             right={status === "right"}

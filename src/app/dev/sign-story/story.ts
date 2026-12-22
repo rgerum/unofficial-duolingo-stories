@@ -2,13 +2,20 @@ import type { StoryData } from "@/app/(stories)/story/[story_id]/getStory";
 import type { StoryElement } from "@/components/editor/story/syntax_parser_types";
 const cover =
   "https://stories-cdn.duolingo.com/image/783305780a6dad8e0e4eb34109d948e6a5fc2c35.svg";
-type Cue = [start: number, text: string];
+// Optional word offsets subdivide a subtitle into smaller replay targets.
+// Times are draft estimates, not a verified sign-by-sign transcription.
+type Cue = [
+  start: number,
+  text: string,
+  splits?: [wordOffset: number, time: number][],
+];
 export type Clip = {
   speaker: string;
   start: number;
   end: number;
   line: string;
   cues: Cue[];
+  phrases: { start: number; end: number; text: string }[];
 };
 
 // Cue times are absolute seconds in the recording. Keep the transcript and
@@ -20,6 +27,19 @@ function clip(speaker: string, end: number, first: Cue, ...rest: Cue[]): Clip {
     start: first[0],
     end,
     cues,
+    phrases: cues.flatMap(([start, text, splits = []], i) => {
+      const words = text.split(" ");
+      const boundaries: [number, number][] = [
+        [0, start],
+        ...splits,
+        [words.length, cues[i + 1]?.[0] ?? end],
+      ];
+      return boundaries.slice(1).map(([to, stop], j) => ({
+        start: boundaries[j][1],
+        end: stop,
+        text: words.slice(boundaries[j][0], to).join(" "),
+      }));
+    }),
     line: cues.map(([, text]) => text).join(" "),
   };
 }
@@ -32,35 +52,81 @@ export const steps: (Clip | Question)[] = [
   clip(
     "Priti",
     13,
-    [4.7, "Good morning, darling."],
-    [8.9, "Where are my keys?"],
+    [4.7, "Good morning, darling.", [[2, 7.1]]],
+    [
+      8.9,
+      "Where are my keys?",
+      [
+        [2, 10.1],
+        [3, 10.8],
+      ],
+    ],
   ),
   {
     prompt: "Priti can’t find her keys.",
     answers: ["Yes, that’s right.", "No, that’s wrong."],
     correct: 0,
   },
-  clip("Vikram", 19.6, [13, "Your keys?"]),
-  clip("Priti", 29, [19.6, "I need my car keys"], [24.1, "to get to work."]),
+  clip("Vikram", 19.6, [13, "Your keys?", [[1, 15.1]]]),
+  clip(
+    "Priti",
+    29,
+    [
+      19.6,
+      "I need my car keys",
+      [
+        [2, 21.2],
+        [4, 22.4],
+      ],
+    ],
+    [24.1, "to get to work."],
+  ),
   clip(
     "Vikram",
     38.7,
     [29, "Priti!"],
-    [31, "Your keys are here"],
+    [
+      31,
+      "Your keys are here",
+      [
+        [1, 32],
+        [2, 33.6],
+      ],
+    ],
     [35, "on the table."],
   ),
-  clip("Priti", 44, [38.7, "Sorry, darling."], [41, "I’m so tired!"]),
-  clip("Vikram", 47.6, [44, "Do you want"], [45.6, "some coffee?"]),
-  clip("Priti", 54, [47.6, "Yes, thanks."], [50, "Where’s the sugar?"]),
+  clip(
+    "Priti",
+    44,
+    [38.7, "Sorry, darling.", [[1, 40]]],
+    [41, "I’m so tired!"],
+  ),
+  clip(
+    "Vikram",
+    47.6,
+    [44, "Do you want"],
+    [45.6, "some coffee?", [[1, 46.2]]],
+  ),
+  clip(
+    "Priti",
+    54,
+    [47.6, "Yes, thanks."],
+    [50, "Where’s the sugar?", [[2, 51.9]]],
+  ),
   clip(
     "Priti",
     65.5,
     [54, "Oh, here it is."],
     [57.7, "Yuck!"],
-    [59.5, "This isn’t sugar."],
-    [62.7, "It’s salt!"],
+    [59.5, "This isn’t sugar.", [[2, 61]]],
+    [62.7, "It’s salt!", [[1, 63.7]]],
   ),
-  clip("Vikram", 71.3, [65.5, "Priti,"], [67.2, "you really are tired!"]),
+  clip(
+    "Vikram",
+    71.3,
+    [65.5, "Priti,"],
+    [67.2, "you really are tired!", [[3, 69.2]]],
+  ),
   {
     prompt: "Priti was so tired that…",
     answers: [

@@ -1,5 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, MessageCircle, PanelTop } from "lucide-react";
+import {
+  ArrowRight,
+  MousePointerClick,
+  MessageCircle,
+  PanelTop,
+} from "lucide-react";
 import { story } from "../story";
 
 export const metadata = {
@@ -8,6 +13,13 @@ export const metadata = {
 };
 
 const versions = [
+  {
+    href: "/dev/sign-story/interactive",
+    icon: MousePointerClick,
+    name: "Tap to replay",
+    description:
+      "Follow the highlighted words. Tap a word or phrase to watch just that part again.",
+  },
   {
     href: "/dev/sign-story/pinned",
     icon: PanelTop,
