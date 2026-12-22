@@ -121,6 +121,41 @@ export function measurementParts(text: string): string[] {
     : [text];
 }
 
+// A wrap unit can include several hints plus punctuation. Draw each hint
+// separately and split at the reveal boundary without adding a wrap point.
+export function hintRuns(tokens: Token[]): Token[][] {
+  const runs: Token[][] = [];
+  for (const token of tokens) {
+    const run = runs.at(-1);
+    if (
+      run &&
+      token.hintGroupKey &&
+      token.hintGroupKey === run[0].hintGroupKey &&
+      token.hidden === run[0].hidden
+    ) {
+      run.push(token);
+    } else runs.push([token]);
+  }
+  // Spaces at a reveal boundary keep their width but carry no decoration.
+  return runs.flatMap((run) => {
+    if (run.length === 1) return [run];
+    let start = 0;
+    let end = run.length;
+    while (start < end && !run[start].text.trim()) start++;
+    while (end > start && !run[end - 1].text.trim()) end--;
+    if (start === 0 && end === run.length) return [run];
+    return [
+      ...run.slice(0, start).map((t) => [t]),
+      ...(start < end ? [run.slice(start, end)] : []),
+      ...run.slice(end).map((t) => [t]),
+    ];
+  });
+}
+
+export function isHintText(text: string) {
+  return !/^[\s\p{P}\u200b-\u200d\ufeff]+$/u.test(text);
+}
+
 export type HintCluster = {
   tokens: Token[];
   marginWidth: number;
@@ -154,7 +189,7 @@ export function clusterHintLines(
       afterWhitespace = false;
       continue;
     }
-    if (/^\s+$/.test(token.text) && !token.hint) {
+    if (/^\s+$/.test(token.text) && !token.hintGroupKey) {
       appendTrailingSpace(token);
       continue;
     }

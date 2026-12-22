@@ -77,15 +77,6 @@ function Tooltip({
 } & React.HTMLAttributes<HTMLSpanElement>) {
   const ref = React.useRef<HTMLSpanElement>(null);
 
-  function setUnderlineHighlighted(isHighlighted: boolean) {
-    ref.current?.style.setProperty(
-      "--story-hint-underline",
-      isHighlighted
-        ? "var(--underline-dashed-highlight)"
-        : "var(--underline-dashed)",
-    );
-  }
-
   function positionTooltip() {
     if (!ref.current) return;
     const tooltipElement = ref.current.querySelector("[data-hint-tooltip]");
@@ -110,16 +101,8 @@ function Tooltip({
   return (
     <span
       {...delegated}
-      onBlur={() => setUnderlineHighlighted(false)}
-      onFocus={() => {
-        setUnderlineHighlighted(true);
-        positionTooltip();
-      }}
-      onMouseEnter={() => {
-        setUnderlineHighlighted(true);
-        positionTooltip();
-      }}
-      onMouseLeave={() => setUnderlineHighlighted(false)}
+      onFocus={positionTooltip}
+      onMouseEnter={positionTooltip}
       ref={ref}
       className={className}
       tabIndex={interactive ? 0 : undefined}
@@ -211,6 +194,7 @@ function StoryLineHints({
         ? "editor"
         : true
       : undefined;
+    const text = visibleContent.text.substring(start, end);
     const style: CSSProperties = {};
     if (audioRange && audioRange < start) style.opacity = 0.5;
 
@@ -220,7 +204,10 @@ function StoryLineHints({
           "select-text",
           is_hidden
             ? "story-challenge-blank"
-            : !groupHint && was_hidden_for_challenge && "story-hint-underline",
+            : !groupHint &&
+                was_hidden_for_challenge &&
+                /[^\s\p{P}\u200b-\u200d\ufeff]/u.test(text) &&
+                "story-hint-underline",
           is_hidden === true && "select-none text-transparent",
           is_hidden === "editor" && "opacity-70",
         )}
@@ -232,7 +219,7 @@ function StoryLineHints({
         }
         aria-hidden={is_hidden === true ? true : undefined}
       >
-        {visibleContent.text.substring(start, end)}
+        {text}
       </span>,
     ];
     if (is_hidden === true && !gapPlaceholderAdded) {
@@ -243,7 +230,7 @@ function StoryLineHints({
         </span>,
       );
     }
-    if (visibleContent.text.substring(start, end).indexOf("\n") !== -1)
+    if (text.includes("\n"))
       returns.push(<br key={start + " " + end + " br"} />);
     // add the span and optionally add a line break
     return returns;
@@ -279,7 +266,8 @@ function StoryLineHints({
 
     // add the text with the hint
     const hintEnd = hint.rangeTo + 1;
-    const is_hidden = !editor && overlaps(hint.rangeFrom, hintEnd, hiddenRange);
+    const masked = overlaps(hint.rangeFrom, hintEnd, hiddenRange);
+    const is_hidden = !editor && masked;
     const hint_translation = visibleContent.hints?.[hint.hintIndex];
     const hint_pronunciation =
       visibleContent.hints_pronunciation?.[hint.hintIndex];
@@ -288,10 +276,17 @@ function StoryLineHints({
     const isInteractive =
       focusableHints && !is_hidden && !showTrans && has_translation_hint;
     const was_hidden_for_challenge = wasHidden(hint.rangeFrom, hintEnd);
-    const groupHint = !showTrans && has_translation_hint && !is_hidden;
+    const groupHint = !showTrans && has_translation_hint && !masked;
     const pieces = addSplitWord(hint.rangeFrom, hintEnd, groupHint);
+    // A combining mark does not add a second letter's advance. Keep the
+    // full dot area for narrow hints such as Arabic alef with a vowel mark.
+    const inset = /\P{M}\p{M}*\P{M}/u.test(
+      visibleContent.text.slice(hint.rangeFrom, hintEnd),
+    );
     const words = groupHint ? (
-      <span className="story-hint-underline">{pieces}</span>
+      <span className="story-hint-underline">
+        {inset ? <span className="story-hint-inset">{pieces}</span> : pieces}
+      </span>
     ) : (
       pieces
     );
@@ -327,7 +322,7 @@ function StoryLineHints({
           : ""
         : has_translation_hint
           ? cn(
-              "group/tooltip relative inline-block align-baseline",
+              "story-hint-tooltip group/tooltip relative inline-block align-baseline",
               "focus:outline-none focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2",
             )
           : "";

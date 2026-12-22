@@ -1,6 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
 import {
   clusterHintLines,
+  hintRuns,
+  isHintText,
   measurementParts,
   hintDotCenters,
   underlineGroupKey,
@@ -98,4 +100,49 @@ describe("translation hint gaps", () => {
     expect(revealed[0]).not.toBe(revealed[3]);
     expect(new Set(groups(0)).size).toBe(1);
   });
+});
+
+test("a partial RTL hint cannot expose its translation and separates the remaining blank", () => {
+  const tokens = (unhide: number) =>
+    buildHintTextTokens({
+      content: {
+        text: "ربما هي في.",
+        hintMap: [{ rangeFrom: 0, rangeTo: 9, hintIndex: 0 }],
+        hints: ["maybe she is in"],
+        hints_pronunciation: ["reading"],
+      },
+      hideRangesForChallenge: [{ start: 0, end: 10 }],
+      unhide,
+      showHints: true,
+    });
+  const partial = tokens(5);
+  expect(partial.every((token) => !token.hint)).toBe(true);
+  const runs = (parts: typeof partial) =>
+    hintRuns(clusterHintLines(parts, 7)[0][0].tokens).map((run) => [
+      run.map((t) => t.text).join(""),
+      run[0].hidden,
+    ]);
+  expect(runs(partial)).toEqual([
+    ["ربما", false],
+    [" ", false],
+    ["هي في", true],
+    [".", false],
+  ]);
+  expect(runs(tokens(4))).toEqual([
+    ["ربما", false],
+    [" ", true],
+    ["هي في", true],
+    [".", false],
+  ]);
+  expect(runs(tokens(-1))).toEqual([
+    ["ربما هي في", false],
+    [".", false],
+  ]);
+  expect(tokens(-1)[0].hint?.pronunciation).toBe("reading");
+});
+
+test("spaces and punctuation do not create isolated hint dots", () => {
+  for (const text of [" ", ".", "؟", "。", "\u200b"])
+    expect(isHintText(text)).toBe(false);
+  expect(isHintText("中")).toBe(true);
 });

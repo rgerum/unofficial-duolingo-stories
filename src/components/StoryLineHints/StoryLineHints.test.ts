@@ -94,13 +94,14 @@ test("Japanese hints and progressive reveals share dots, with only the remaining
       }),
     );
   const partial = render(5);
+  assert.equal(partial.match(/story-hint-tooltip/g)?.length, 1);
   assert.match(partial, /data-revealed="true">コート<\/span>/);
   assert.match(partial, /aria-hidden="true">の中<\/span>/);
   const full = render(-1);
   for (const text of ["古い", "コートの中"])
     assert.match(
       full,
-      new RegExp('class="story-hint-underline"><span[^>]*>' + text + "<"),
+      new RegExp('class="story-hint-inset"><span[^>]*>' + text + "<"),
     );
   assert.doesNotMatch(full, /aria-hidden="true">の中/);
 });
@@ -123,6 +124,60 @@ test("each translation gets one inset underline, including multiword hints", () 
   assert.equal(html.match(/story-hint-underline/g)?.length, 2);
   assert.match(
     html,
-    /class="story-hint-underline"><span[^>]*>New<\/span><span[^>]*> <\/span><span[^>]*>York<\/span><\/span>/,
+    /class="story-hint-inset"><span[^>]*>New<\/span><span[^>]*> <\/span><span[^>]*>York<\/span><\/span>/,
   );
+});
+
+test("a revealed space and punctuation between separate hints receive no dots", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(StoryLineHints, {
+      content: {
+        text: "een examen.",
+        hintMap: [
+          { rangeFrom: 0, rangeTo: 2, hintIndex: 0 },
+          { rangeFrom: 4, rangeTo: 9, hintIndex: 1 },
+        ],
+        hints: ["an", "exam"],
+      },
+      hideRangesForChallenge: [{ start: 0, end: 11 }],
+      unhide: -1,
+    }),
+  );
+  assert.equal(html.match(/story-hint-underline/g)?.length, 2);
+  assert.doesNotMatch(html, /story-challenge-blank/);
+});
+
+test("the editor preview never layers hint dots over a solid answer blank", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(StoryLineHints, {
+      content: {
+        text: "古い",
+        hintMap: [{ rangeFrom: 0, rangeTo: 1, hintIndex: 0 }],
+        hints: ["old"],
+      },
+      hideRangesForChallenge: [{ start: 0, end: 2 }],
+      unhide: 0,
+      editorState: {} as React.ComponentProps<
+        typeof StoryLineHints
+      >["editorState"],
+    }),
+  );
+  assert.match(html, /story-challenge-blank/);
+  assert.doesNotMatch(html, /story-hint-underline/);
+});
+
+test("single-letter hints keep their dot area with or without combining marks", () => {
+  for (const text of ["ا", "اَ", "اِ", "اُ", "𠀀"]) {
+    const html = renderToStaticMarkup(
+      React.createElement(StoryLineHints, {
+        content: {
+          text,
+          hintMap: [{ rangeFrom: 0, rangeTo: text.length - 1, hintIndex: 0 }],
+          hints: ["letter"],
+        },
+      }),
+    );
+    assert.match(html, /story-hint-underline/);
+    assert.doesNotMatch(html, /story-hint-inset/);
+  }
 });

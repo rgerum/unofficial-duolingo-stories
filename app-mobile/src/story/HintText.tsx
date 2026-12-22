@@ -23,11 +23,21 @@ import { findHintAtPoint, type HintFragment } from "./HintHitTargets";
 import { challengeLabel } from "./HintTextAccessibility";
 import {
   clusterHintLines,
+  hintRuns,
+  isHintText,
   hintDotCenters,
-  underlineGroupKey,
-  measurementParts,
   type HintCluster,
 } from "./HintTextLayout";
+import {
+  type NativeSegment,
+  type NativeTextLayout,
+  type NativeLineLayout,
+  type ComputedSegment,
+  buildNativeSegments,
+  buildComputedSegments,
+  buildMeasurementItems,
+  getDisplayText,
+} from "./NativeHintLayout";
 import { buildHintTextTokens, type Token } from "./HintTextTokens";
 import type { ContentWithHints, HideRange } from "./types";
 
@@ -39,60 +49,9 @@ const WRAPPED_LINE_GAP = 3;
 const BLANK_EDGE_INSET = 2;
 const UNDERLINE_DOT_RADIUS = 1.2;
 const INLINE_AUDIO_SPACE = "\u2002";
-const UNDERLINE_BASELINE_GAP = 4;
 const UNDERLINE_BOTTOM_INSET = 2;
 
 type HintTextRenderMode = "auto" | "native" | "tokenized";
-
-type NativeSegment = Token & {
-  key: string;
-  tokenKey: string;
-  underlineGroupKey?: string;
-  textStyle?: TextStyle;
-};
-
-type MeasurementItem = {
-  key: string;
-  text: string;
-  textStyle?: TextStyle;
-  segmentKeys: string[];
-};
-
-type NativeTextLayout = {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-};
-
-type NativeLineLayout = {
-  text: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  ascender: number;
-  descender: number;
-  capHeight: number;
-  xHeight: number;
-};
-
-type ComputedSegment = {
-  key: string;
-  start: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  ascender: number;
-  descender: number;
-  text: string;
-  hidden: boolean;
-  revealed: boolean;
-  hint?: Token["hint"];
-  tokenKey: string;
-  underlineGroupKey?: string;
-};
 
 type TokenFragment = { x1: number; x2: number; y: number; height: number };
 
@@ -140,60 +99,8 @@ type DebugBaseline = {
   underlineLabel: string;
 };
 
-function getDisplayText(token: Token): string {
-  return token.text.replace(/\s+/g, " ");
-}
-
 export function shouldUseNativeTextLayout(lang?: string, rtl = false): boolean {
   return Boolean(lang) && !rtl;
-}
-
-function buildNativeSegments(tokens: Token[]): NativeSegment[] {
-  const segments: NativeSegment[] = [];
-
-  for (const token of tokens) {
-    const displayText = getDisplayText(token);
-    const parts = measurementParts(displayText);
-    for (const part of parts) {
-      segments.push({
-        ...token,
-        text: part,
-        key: `${token.start}:${segments.length}`,
-        tokenKey: `${token.start}:${token.text}`,
-        underlineGroupKey: underlineGroupKey(token),
-      });
-    }
-  }
-
-  return segments;
-}
-
-function getMeasurementKey(segment: NativeSegment): string {
-  return `${segment.text}:${JSON.stringify(segment.textStyle ?? {})}`;
-}
-
-function buildMeasurementItems(
-  measurementSegments: NativeSegment[],
-): MeasurementItem[] {
-  const itemByKey = new Map<string, MeasurementItem>();
-
-  for (const segment of measurementSegments) {
-    const key = getMeasurementKey(segment);
-    const existing = itemByKey.get(key);
-    if (existing) {
-      existing.segmentKeys.push(segment.key);
-      continue;
-    }
-
-    itemByKey.set(key, {
-      key,
-      text: segment.text,
-      textStyle: segment.textStyle,
-      segmentKeys: [segment.key],
-    });
-  }
-
-  return Array.from(itemByKey.values());
 }
 
 function getDebugColor(key?: string): { stroke: string; fill: string } {
@@ -214,56 +121,6 @@ function getDebugColor(key?: string): { stroke: string; fill: string } {
     stroke: `hsl(${hue} 100% 42%)`,
     fill: `hsla(${hue} 100% 55% / 0.28)`,
   };
-}
-
-function buildComputedSegments({
-  lineLayouts,
-  measurementSegments,
-  segmentWidths,
-  textLayout,
-}: {
-  lineLayouts: NativeLineLayout[];
-  measurementSegments: NativeSegment[];
-  segmentWidths: Record<string, number>;
-  textLayout: NativeTextLayout;
-}): ComputedSegment[] {
-  const rects: ComputedSegment[] = [];
-  let segmentIndex = 0;
-
-  for (const line of lineLayouts) {
-    let cursor = line.x;
-    let lineText = line.text;
-
-    while (lineText.length > 0 && segmentIndex < measurementSegments.length) {
-      const segment = measurementSegments[segmentIndex];
-      const width = segmentWidths[segment.key];
-      if (width === undefined) break;
-      if (!lineText.startsWith(segment.text)) break;
-
-      rects.push({
-        key: segment.key,
-        start: segment.start,
-        x: textLayout.x + cursor,
-        y: textLayout.y + line.y,
-        width,
-        height: line.height,
-        ascender: line.ascender,
-        descender: line.descender,
-        text: segment.text,
-        hidden: segment.hidden,
-        revealed: segment.revealed,
-        hint: segment.hint,
-        tokenKey: segment.tokenKey,
-        underlineGroupKey: segment.underlineGroupKey,
-      });
-
-      cursor += width;
-      lineText = lineText.slice(segment.text.length);
-      segmentIndex += 1;
-    }
-  }
-
-  return rects;
 }
 
 function buildTokenFragments(computedSegments: ComputedSegment[]) {
@@ -303,6 +160,16 @@ function buildHiddenCovers(computedSegments: ComputedSegment[]): HiddenCover[] {
   const covers: HiddenCover[] = [];
   for (const segment of computedSegments) {
     if (!segment.hidden) continue;
+    // iOS respects transparent text. A measured rectangle can obscure
+    // punctuation kerned into the preceding glyph's advance. Keep a cover
+    // for color emoji, which may ignore the foreground color.
+    if (
+      Platform.OS === "ios" &&
+      !/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(
+        segment.text,
+      )
+    )
+      continue;
     const last = covers[covers.length - 1];
     const x = segment.x - 1;
     const width = segment.width + 2;
@@ -332,13 +199,7 @@ function getBaselineY(segment: ComputedSegment) {
 }
 
 function getUnderlineY(segment: ComputedSegment) {
-  if (!segment.hidden)
-    return segment.y + segment.height - UNDERLINE_BOTTOM_INSET;
-  const baselineY = getBaselineY(segment);
-  const preferredY = baselineY + UNDERLINE_BASELINE_GAP;
-  const minY = segment.y + UNDERLINE_BOTTOM_INSET;
-  const maxY = segment.y + segment.height - UNDERLINE_BOTTOM_INSET;
-  return Math.max(minY, Math.min(preferredY, maxY));
+  return segment.y + segment.height - UNDERLINE_BOTTOM_INSET;
 }
 
 function buildUnderlineSegments({
@@ -388,13 +249,8 @@ function buildUnderlineSegments({
       continue;
     }
 
-    if (/^\s+$/.test(segment.text) && !segment.underlineGroupKey) continue;
-    if (
-      /^[,.:;!?%)}\]\u3001\u3002\u30fb\uff01\uff1f\uff09\uff0c\uff0e\u200b-\u200d\ufeff]+$/u.test(
-        segment.text,
-      )
-    )
-      continue;
+    // Merging same-group fragments below bridges internal spaces only.
+    if (!isHintText(segment.text)) continue;
     segmentsToDraw.push({
       key: segment.key,
       x1: segment.x,
@@ -555,9 +411,7 @@ function TokenUnderline({
         right: 0,
         height: TOKEN_UNDERLINE_HEIGHT,
       }}
-      onLayout={
-        hidden ? undefined : (event) => setWidth(event.nativeEvent.layout.width)
-      }
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
     >
       {hidden ? (
         <View style={{ marginTop: 2, height: 2, backgroundColor: color }} />
@@ -579,6 +433,8 @@ function TokenUnderline({
 }
 
 function HintTokenBox({
+  skipBlank,
+  underlinePadding,
   token,
   displayText,
   textStyle,
@@ -594,6 +450,8 @@ function HintTokenBox({
   hiddenTextStyle?: { opacity: number };
   underline?: string;
   spaceWidth?: number;
+  skipBlank: boolean;
+  underlinePadding: number;
   popup: React.ContextType<typeof HintPopupContext>;
   onLookup: () => void;
 }) {
@@ -611,8 +469,9 @@ function HintTokenBox({
       style={{ marginBottom: 2 }}
     >
       <Pressable
-        style={{ paddingBottom: TOKEN_UNDERLINE_HEIGHT }}
+        style={{ paddingBottom: underlinePadding }}
         accessibilityLabel={token.hidden ? "blank" : undefined}
+        aria-hidden={skipBlank}
         disabled={!interactive}
         onPress={(event) => {
           if (!token.hint) return;
@@ -654,6 +513,8 @@ function HintTokenBox({
 }
 
 function HintPhraseBox({
+  skipBlank,
+  underlinePadding,
   tokens,
   textStyle,
   rtl,
@@ -667,6 +528,8 @@ function HintPhraseBox({
   rtl: boolean;
   collapsedSpaceWidth: number;
   colors: ThemeColors;
+  skipBlank: boolean;
+  underlinePadding: number;
   popup: React.ContextType<typeof HintPopupContext>;
   onLookup: () => void;
 }) {
@@ -676,7 +539,9 @@ function HintPhraseBox({
   const interactive = Boolean(hint) && !label;
   const underline = label
     ? colors.hiddenUnderline
-    : tokens.some((token) => token.revealed || token.hint)
+    : tokens.some(
+          (token) => (token.revealed || token.hint) && isHintText(token.text),
+        )
       ? colors.border
       : undefined;
 
@@ -691,8 +556,9 @@ function HintPhraseBox({
       style={{ marginBottom: 2 }}
     >
       <Pressable
-        style={{ paddingBottom: TOKEN_UNDERLINE_HEIGHT }}
+        style={{ paddingBottom: underlinePadding }}
         accessibilityLabel={label}
+        aria-hidden={skipBlank}
         disabled={!interactive}
         onPress={(event) => {
           if (!hint) return;
@@ -968,6 +834,10 @@ function NativeHintText({
   const popup = React.useContext(HintPopupContext);
   const onHintLookup = React.useContext(HintLookupContext);
   const containerRef = React.useRef<ViewInstance>(null);
+  const lineHeight = Math.max(
+    flatStyle.lineHeight ?? 0,
+    Math.ceil((flatStyle.fontSize ?? 19) * MIN_HINT_LINE_HEIGHT_RATIO),
+  );
   const label = challengeLabel(tokens);
   const playAudio = label ? inlineAudio?.onPress : undefined;
   const measurementSegments = React.useMemo(() => {
@@ -1020,6 +890,7 @@ function NativeHintText({
   const computedSegments = React.useMemo(
     () =>
       buildComputedSegments({
+        clipsTrailingSpaces: Platform.OS === "ios",
         lineLayouts,
         measurementSegments,
         segmentWidths,
@@ -1172,13 +1043,7 @@ function NativeHintText({
           flatStyle,
           {
             minWidth: 0,
-            // Reserve room for descenders and dots on every wrapped line.
-            lineHeight: Math.max(
-              flatStyle.lineHeight ?? 0,
-              Math.ceil(
-                (flatStyle.fontSize ?? 19) * MIN_HINT_LINE_HEIGHT_RATIO,
-              ),
-            ),
+            lineHeight,
             writingDirection: rtl ? "rtl" : "ltr",
             textAlign: centered ? "center" : "auto",
             alignSelf: fillLineWidth ? "stretch" : "flex-start",
@@ -1206,7 +1071,9 @@ function NativeHintText({
           const color = token.hidden
             ? // Android can ignore transparent nested spans. Mask immediately,
               // even before the measured overlay is ready.
-              colors.background
+              Platform.OS === "ios"
+              ? "transparent"
+              : colors.background
             : token.dimmed
               ? colors.disabled
               : (flatStyle.color ?? colors.text);
@@ -1219,6 +1086,7 @@ function NativeHintText({
                 flatStyle,
                 {
                   color,
+                  lineHeight,
                   opacity: token.hidden ? 0 : 1,
                 },
               ]}
@@ -1257,15 +1125,11 @@ function NativeHintText({
             key={`measure:${item.key}`}
             onLayout={(event) => {
               const width = event.nativeEvent.layout.width;
-              setSegmentWidths((current) => {
-                let next: Record<string, number> | undefined;
-                for (const segmentKey of item.segmentKeys) {
-                  if (current[segmentKey] === width) continue;
-                  next ??= { ...current };
-                  next[segmentKey] = width;
-                }
-                return next ?? current;
-              });
+              setSegmentWidths((current) =>
+                current[item.key] === width
+                  ? current
+                  : { ...current, [item.key]: width },
+              );
             }}
             style={[flatStyle, { lineHeight: undefined }, item.textStyle]}
           >
@@ -1348,6 +1212,16 @@ export function HintText({
     );
   }
 
+  // Android's Arabic font already leaves room below the glyphs. Keep the
+  // underline box anchored to the row so dots and space bridges stay aligned.
+  const underlinePadding =
+    Platform.OS === "android" && rtl && /\p{Script=Arabic}/u.test(content.text)
+      ? 1
+      : TOKEN_UNDERLINE_HEIGHT;
+
+  // A single masked phrase may span several pressables or wrapped rows.
+  // Announce just the first visible blank and keep neighboring hints usable.
+  const firstBlank = tokens.find((token) => token.hidden && token.text.trim());
   const renderBox = (token: Token, key: React.Key) => {
     // Story texts contain runs of spaces (HTML collapses them, RN
     // doesn't) — collapse for display only; hint indices stay intact.
@@ -1355,11 +1229,13 @@ export function HintText({
     const isWhitespace = /^\s+$/.test(token.text);
 
     const interactive = Boolean(token.hint) && !token.hidden;
-    const underline = token.hidden
-      ? colors.hiddenUnderline
-      : token.revealed || interactive
-        ? colors.border
-        : undefined;
+    const underline = isWhitespace
+      ? undefined
+      : token.hidden
+        ? colors.hiddenUnderline
+        : (token.revealed || interactive) && isHintText(token.text)
+          ? colors.border
+          : undefined;
     const color = token.hidden
       ? colors.background
       : token.dimmed
@@ -1371,6 +1247,8 @@ export function HintText({
       <HintTokenBox
         key={key}
         token={token}
+        underlinePadding={underlinePadding}
+        skipBlank={token.hidden && token !== firstBlank}
         displayText={displayText}
         textStyle={{ ...flatStyle, color }}
         hiddenTextStyle={hiddenTextStyle}
@@ -1388,18 +1266,9 @@ export function HintText({
     typeof flatStyle.fontSize === "number" ? flatStyle.fontSize : 19;
   const collapsedSpaceWidth = Math.ceil(fontSize * 0.35);
 
-  const androidRtlLineBreakPadding =
-    Platform.OS === "android" && rtl ? Math.ceil(fontSize * 0) : 0;
-
   const atomLines = clusterHintLines(tokens, collapsedSpaceWidth);
 
   const renderAtom = (atom: HintCluster, key: React.Key) => {
-    const hint = atom.tokens.find((token) => token.hint)?.hint;
-    const isPhraseHint =
-      hint !== undefined &&
-      atom.tokens.length > 1 &&
-      atom.tokens.every((token) => token.hint === hint);
-
     return (
       <View
         key={key}
@@ -1411,18 +1280,25 @@ export function HintText({
             : { marginRight: atom.marginWidth }),
         }}
       >
-        {isPhraseHint ? (
-          <HintPhraseBox
-            tokens={atom.tokens}
-            textStyle={flatStyle}
-            rtl={rtl}
-            collapsedSpaceWidth={collapsedSpaceWidth}
-            colors={colors}
-            popup={popup}
-            onLookup={onHintLookup}
-          />
-        ) : (
-          atom.tokens.map((token, tokenIndex) => renderBox(token, tokenIndex))
+        {hintRuns(atom.tokens).map((run, index) =>
+          run.length > 1 ? (
+            <HintPhraseBox
+              key={index}
+              tokens={run}
+              underlinePadding={underlinePadding}
+              skipBlank={
+                run[0].hidden && (!firstBlank || !run.includes(firstBlank))
+              }
+              textStyle={flatStyle}
+              rtl={rtl}
+              collapsedSpaceWidth={collapsedSpaceWidth}
+              colors={colors}
+              popup={popup}
+              onLookup={onHintLookup}
+            />
+          ) : (
+            renderBox(run[0], index)
+          ),
         )}
         {/* Keep the blank attached to the preceding word. A plain rule has
             no font metrics or extra screen-reader label of its own. */}
@@ -1446,8 +1322,11 @@ export function HintText({
       style={[
         {
           flexDirection: "column",
-          alignItems: fillLineWidth ? "stretch" : "flex-start",
-          paddingBottom: androidRtlLineBreakPadding,
+          alignItems: fillLineWidth
+            ? "stretch"
+            : rtl
+              ? "flex-end"
+              : "flex-start",
         },
         centered && { justifyContent: "center" },
         containerStyle,
