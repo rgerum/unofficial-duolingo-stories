@@ -118,13 +118,10 @@ export default function InteractiveLine({
             </span>
           ))}
         </span>
-      </span>
-      {expanded && (
-        <span className="mt-1 flex items-center justify-between gap-2 text-sm text-[var(--text-color-dim)]">
-          <span>Tap words to replay · Draft timing</span>
+        {expanded && (
           <button
             type="button"
-            className="min-h-8 min-w-10 cursor-pointer font-bold text-[var(--link-blue)]"
+            className="ml-auto min-h-8 shrink-0 cursor-pointer text-sm font-bold text-[var(--link-blue)]"
             aria-label="Slow playback"
             aria-pressed={slow}
             onClick={() => {
@@ -138,8 +135,8 @@ export default function InteractiveLine({
           >
             {slow ? "0.65×" : "1×"}
           </button>
-        </span>
-      )}
+        )}
+      </span>
     </>
   );
 }
