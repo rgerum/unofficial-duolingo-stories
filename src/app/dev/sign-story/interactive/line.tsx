@@ -23,6 +23,14 @@ export default function InteractiveLine({
   const [highlight, setHighlight] = useState(0);
   const [translated, setTranslated] = useState(false);
   const targets = glosses ? clip.glosses : clip.phrases;
+  const translation = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (translated && expanded)
+      translation.current?.scrollIntoView({
+        block: "nearest",
+        behavior: "smooth",
+      });
+  }, [translated, expanded]);
   const phrase = request?.phrase;
   const range = phrase === undefined ? clip : targets[phrase];
 
@@ -156,7 +164,10 @@ export default function InteractiveLine({
             </button>
           </span>
           {translated && (
-            <span className="block border-t border-[var(--header-border)] pt-2 text-base">
+            <span
+              ref={translation}
+              className="block scroll-mb-44 max-[800px]:scroll-mb-28 border-t border-[var(--header-border)] pt-2 text-base"
+            >
               {clip.line}
             </span>
           )}
