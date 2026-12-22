@@ -136,7 +136,20 @@ export function hintRuns(tokens: Token[]): Token[][] {
       run.push(token);
     } else runs.push([token]);
   }
-  return runs;
+  // Spaces at a reveal boundary keep their width but carry no decoration.
+  return runs.flatMap((run) => {
+    if (run.length === 1) return [run];
+    let start = 0;
+    let end = run.length;
+    while (start < end && !run[start].text.trim()) start++;
+    while (end > start && !run[end - 1].text.trim()) end--;
+    if (start === 0 && end === run.length) return [run];
+    return [
+      ...run.slice(0, start).map((t) => [t]),
+      ...(start < end ? [run.slice(start, end)] : []),
+      ...run.slice(end).map((t) => [t]),
+    ];
+  });
 }
 
 export function isHintText(text: string) {

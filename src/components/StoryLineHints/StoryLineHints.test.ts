@@ -94,13 +94,14 @@ test("Japanese hints and progressive reveals share dots, with only the remaining
       }),
     );
   const partial = render(5);
+  assert.equal(partial.match(/story-hint-tooltip/g)?.length, 1);
   assert.match(partial, /data-revealed="true">コート<\/span>/);
   assert.match(partial, /aria-hidden="true">の中<\/span>/);
   const full = render(-1);
   for (const text of ["古い", "コートの中"])
     assert.match(
       full,
-      new RegExp('class="story-hint-underline"><span[^>]*>' + text + "<"),
+      new RegExp('class="story-hint-inset"><span[^>]*>' + text + "<"),
     );
   assert.doesNotMatch(full, /aria-hidden="true">の中/);
 });
@@ -123,7 +124,7 @@ test("each translation gets one inset underline, including multiword hints", () 
   assert.equal(html.match(/story-hint-underline/g)?.length, 2);
   assert.match(
     html,
-    /class="story-hint-underline"><span[^>]*>New<\/span><span[^>]*> <\/span><span[^>]*>York<\/span><\/span>/,
+    /class="story-hint-inset"><span[^>]*>New<\/span><span[^>]*> <\/span><span[^>]*>York<\/span><\/span>/,
   );
 });
 

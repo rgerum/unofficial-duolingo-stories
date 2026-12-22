@@ -123,7 +123,14 @@ test("a partial RTL hint cannot expose its translation and separates the remaini
       run[0].hidden,
     ]);
   expect(runs(partial)).toEqual([
-    ["ربما ", false],
+    ["ربما", false],
+    [" ", false],
+    ["هي في", true],
+    [".", false],
+  ]);
+  expect(runs(tokens(4))).toEqual([
+    ["ربما", false],
+    [" ", true],
     ["هي في", true],
     [".", false],
   ]);

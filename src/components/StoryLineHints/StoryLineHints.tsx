@@ -77,15 +77,6 @@ function Tooltip({
 } & React.HTMLAttributes<HTMLSpanElement>) {
   const ref = React.useRef<HTMLSpanElement>(null);
 
-  function setUnderlineHighlighted(isHighlighted: boolean) {
-    ref.current?.style.setProperty(
-      "--story-hint-underline",
-      isHighlighted
-        ? "var(--underline-dashed-highlight)"
-        : "var(--underline-dashed)",
-    );
-  }
-
   function positionTooltip() {
     if (!ref.current) return;
     const tooltipElement = ref.current.querySelector("[data-hint-tooltip]");
@@ -110,16 +101,8 @@ function Tooltip({
   return (
     <span
       {...delegated}
-      onBlur={() => setUnderlineHighlighted(false)}
-      onFocus={() => {
-        setUnderlineHighlighted(true);
-        positionTooltip();
-      }}
-      onMouseEnter={() => {
-        setUnderlineHighlighted(true);
-        positionTooltip();
-      }}
-      onMouseLeave={() => setUnderlineHighlighted(false)}
+      onFocus={positionTooltip}
+      onMouseEnter={positionTooltip}
       ref={ref}
       className={className}
       tabIndex={interactive ? 0 : undefined}
@@ -296,7 +279,13 @@ function StoryLineHints({
     const groupHint = !showTrans && has_translation_hint && !masked;
     const pieces = addSplitWord(hint.rangeFrom, hintEnd, groupHint);
     const words = groupHint ? (
-      <span className="story-hint-underline">{pieces}</span>
+      <span className="story-hint-underline">
+        {hintEnd - hint.rangeFrom > 1 ? (
+          <span className="story-hint-inset">{pieces}</span>
+        ) : (
+          pieces
+        )}
+      </span>
     ) : (
       pieces
     );
@@ -332,7 +321,7 @@ function StoryLineHints({
           : ""
         : has_translation_hint
           ? cn(
-              "group/tooltip relative inline-block align-baseline",
+              "story-hint-tooltip group/tooltip relative inline-block align-baseline",
               "focus:outline-none focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2",
             )
           : "";

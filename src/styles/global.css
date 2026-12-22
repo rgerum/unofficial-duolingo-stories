@@ -58,26 +58,36 @@
     background-repeat: repeat-x;
   }
 
-  /* Clone the background on every wrapped fragment. Only inset the
-     bottom strip so adjacent hints stay distinct without moving text. */
+  /* Paint complete dots per line. A mask on the text itself would also
+     clip overhanging glyphs and stacked vowel marks. */
   .story-hint-underline {
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
-    mask-image: linear-gradient(black, black), linear-gradient(black, black);
-    mask-repeat: no-repeat;
-    mask-position: top, bottom;
-    mask-size:
-      100% calc(100% - 3px),
-      max(64%, 100% - 0.32em) 3px;
     background-repeat: round no-repeat;
-    /* Center dots at tile joins so clipping the two ends leaves whole dots. */
-    --dot-stops:
+    background-image: radial-gradient(
+      circle,
       var(--story-hint-underline, var(--underline-dashed)) 1px,
-      transparent 1.4px;
-    background-image:
-      radial-gradient(circle at left, var(--dot-stops)),
-      radial-gradient(circle at right, var(--dot-stops));
-    background-size: min(7px, 50%) 3px;
+      transparent 1.4px
+    );
+    background-size: 7px 3px;
+  }
+
+  .story-hint-tooltip:is(:hover, :focus-within) {
+    --story-hint-underline: var(--underline-dashed-highlight);
+  }
+
+  /* Inset the background, not the text. Single narrow glyphs need the
+     full width for their one dot. */
+  .story-hint-underline:has(> .story-hint-inset) {
+    --hint-inset: 4px;
+    border-inline: var(--hint-inset) solid transparent;
+    background-clip: padding-box;
+  }
+
+  .story-hint-inset {
+    margin-inline: calc(-1 * var(--hint-inset));
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
 
   .story-challenge-blank {

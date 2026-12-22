@@ -146,25 +146,34 @@ export function buildComputedSegments({
       segmentIndex += 1;
     }
 
-    // Thai marks are shaped in context. Anchor a fully measured line to
-    // its native width so per-cluster rounding doesn't shift later hints.
-    // Platforms disagree on whether trailing spaces count toward width.
-    const measured = cursor - line.x;
-    if (
-      !lineText &&
-      measured > 0 &&
-      line.width > 0 &&
-      /[\u0e00-\u0e7f]/u.test(line.text) &&
-      !/\s$/u.test(line.text)
-    ) {
-      const scale = line.width / measured;
-      const origin = textLayout.x + line.x;
-      for (let i = first; i < rects.length; i++) {
-        const rect = rects[i];
-        rect.x = origin + (rect.x - origin) * scale;
-        rect.width *= scale;
-      }
+    // Correct Thai shaping drift only over text, leaving the audio prefix fixed.
+    if (lineText || !/[\u0e00-\u0e7f]/u.test(line.text)) continue;
+    let start = first;
+    while (start < rects.length && rects[start].start < 0) start++;
+    let end = rects.length;
+    while (end > start && !rects[end - 1].text.trim()) end--;
+    if (start === end) continue;
+
+    const origin = rects[start].x;
+    const last = rects[end - 1];
+    const measured = last.x + last.width - origin;
+    const nativeWidth = line.width - (origin - textLayout.x - line.x);
+    // Native line metrics may include trailing spaces. Use whichever
+    // convention is closest to the measured text advance.
+    const trailing = textLayout.x + cursor - last.x - last.width;
+    const target =
+      Math.abs(nativeWidth - trailing - measured) <
+      Math.abs(nativeWidth - measured)
+        ? nativeWidth - trailing
+        : nativeWidth;
+    if (measured <= 0 || target <= 0) continue;
+    const scale = target / measured;
+    for (let i = start; i < end; i++) {
+      const rect = rects[i];
+      rect.x = origin + (rect.x - origin) * scale;
+      rect.width *= scale;
     }
+    for (let i = end; i < rects.length; i++) rects[i].x += target - measured;
   }
 
   return rects;

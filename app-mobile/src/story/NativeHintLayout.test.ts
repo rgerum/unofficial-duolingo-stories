@@ -71,3 +71,46 @@ test.each([
     }
   },
 );
+
+test.each([48, 58])(
+  "keeps audio fixed when Thai line width %i may include a trailing space",
+  (width) => {
+    const text = "A กข ";
+    const measurementSegments = buildNativeSegments(
+      buildHintTextTokens({ content: { text, hintMap: [] }, showHints: true }),
+    );
+    measurementSegments[0].start = -2;
+    measurementSegments[1].start = -1;
+    const segmentWidths = Object.fromEntries(
+      buildMeasurementItems(measurementSegments).map((item) => [
+        item.key,
+        item.text === "A" ? 20 : 10,
+      ]),
+    );
+    const rects = buildComputedSegments({
+      lineLayouts: [
+        {
+          text,
+          x: 5,
+          y: 0,
+          width,
+          height: 32,
+          ascender: 22,
+          descender: 4,
+          capHeight: 16,
+          xHeight: 12,
+        },
+      ],
+      measurementSegments,
+      segmentWidths,
+      textLayout: { x: 10, y: 0, width, height: 32 },
+    });
+    expect(rects.map((r) => [r.x, r.width])).toEqual([
+      [15, 20],
+      [35, 10],
+      [45, 9],
+      [54, 9],
+      [63, 10],
+    ]);
+  },
+);

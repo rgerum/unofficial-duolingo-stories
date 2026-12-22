@@ -539,7 +539,9 @@ function HintPhraseBox({
   const interactive = Boolean(hint) && !label;
   const underline = label
     ? colors.hiddenUnderline
-    : tokens.some((token) => token.revealed || token.hint)
+    : tokens.some(
+          (token) => (token.revealed || token.hint) && isHintText(token.text),
+        )
       ? colors.border
       : undefined;
 
@@ -1226,11 +1228,13 @@ export function HintText({
     const isWhitespace = /^\s+$/.test(token.text);
 
     const interactive = Boolean(token.hint) && !token.hidden;
-    const underline = token.hidden
-      ? colors.hiddenUnderline
-      : (token.revealed || interactive) && isHintText(token.text)
-        ? colors.border
-        : undefined;
+    const underline = isWhitespace
+      ? undefined
+      : token.hidden
+        ? colors.hiddenUnderline
+        : (token.revealed || interactive) && isHintText(token.text)
+          ? colors.border
+          : undefined;
     const color = token.hidden
       ? colors.background
       : token.dimmed
