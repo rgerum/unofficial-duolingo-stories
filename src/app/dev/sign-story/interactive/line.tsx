@@ -117,7 +117,39 @@ export default function InteractiveLine({
         >
           <Play size={20} fill="currentColor" />
         </button>
-        <span className="min-w-0 leading-8">
+        <span className="min-w-0 flex-1 leading-8">
+          {expanded && (
+            <span className="float-right ml-1 inline-flex items-center gap-1">
+              <button
+                type="button"
+                className="min-h-8 min-w-6 cursor-pointer text-sm font-bold text-[var(--link-blue)]"
+                aria-label="Slow playback"
+                aria-pressed={slow}
+                onClick={() => {
+                  const v = ref.current;
+                  if (v) {
+                    v.playbackRate = slow ? 1 : 0.65;
+                    if (v.paused) toggle();
+                  }
+                  setSlow(!slow);
+                }}
+              >
+                {slow ? "0.65×" : "1×"}
+              </button>
+              {glosses && (
+                <button
+                  type="button"
+                  className="inline-flex size-8 cursor-pointer items-center justify-center rounded-xl text-[var(--link-blue)] hover:bg-[color-mix(in_srgb,var(--link-blue)_10%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--link-blue)_16%,transparent)]"
+                  aria-label={translationLabel}
+                  title={translationLabel}
+                  aria-expanded={translated}
+                  onClick={() => setTranslated(!translated)}
+                >
+                  <Languages size={21} aria-hidden="true" />
+                </button>
+              )}
+            </span>
+          )}
           {targets.map(({ start, text }, i) => (
             <span key={start}>
               {i > 0 ? " " : null}
@@ -134,49 +166,14 @@ export default function InteractiveLine({
             </span>
           ))}
         </span>
-        {expanded && (
-          <button
-            type="button"
-            className="ml-auto min-h-8 shrink-0 cursor-pointer text-sm font-bold text-[var(--link-blue)]"
-            aria-label="Slow playback"
-            aria-pressed={slow}
-            onClick={() => {
-              const v = ref.current;
-              if (v) {
-                v.playbackRate = slow ? 1 : 0.65;
-                if (v.paused) toggle();
-              }
-              setSlow(!slow);
-            }}
-          >
-            {slow ? "0.65×" : "1×"}
-          </button>
-        )}
       </span>
-      {glosses && expanded && (
-        <>
-          <span className="mt-1 flex items-center justify-between gap-2 text-sm">
-            <span className="text-[var(--text-color-dim)]">Sample glosses</span>
-            <button
-              type="button"
-              className="inline-flex size-10 cursor-pointer items-center justify-center rounded-xl text-[var(--link-blue)] hover:bg-[color-mix(in_srgb,var(--link-blue)_10%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--link-blue)_16%,transparent)]"
-              aria-label={translationLabel}
-              title={translationLabel}
-              aria-expanded={translated}
-              onClick={() => setTranslated(!translated)}
-            >
-              <Languages size={21} aria-hidden="true" />
-            </button>
-          </span>
-          {translated && (
-            <span
-              ref={translation}
-              className="block scroll-mb-44 max-[800px]:scroll-mb-28 border-t border-[var(--header-border)] pt-2 text-base"
-            >
-              {clip.line}
-            </span>
-          )}
-        </>
+      {glosses && expanded && translated && (
+        <span
+          ref={translation}
+          className="mt-1 block scroll-mb-44 max-[800px]:scroll-mb-28 border-t border-[var(--header-border)] pt-2 text-base"
+        >
+          {clip.line}
+        </span>
       )}
     </>
   );
