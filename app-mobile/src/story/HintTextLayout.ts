@@ -121,6 +121,28 @@ export function measurementParts(text: string): string[] {
     : [text];
 }
 
+// A wrap unit can include several hints plus punctuation. Draw each hint
+// separately and split at the reveal boundary without adding a wrap point.
+export function hintRuns(tokens: Token[]): Token[][] {
+  const runs: Token[][] = [];
+  for (const token of tokens) {
+    const run = runs.at(-1);
+    if (
+      run &&
+      token.hintGroupKey &&
+      token.hintGroupKey === run[0].hintGroupKey &&
+      token.hidden === run[0].hidden
+    ) {
+      run.push(token);
+    } else runs.push([token]);
+  }
+  return runs;
+}
+
+export function isHintText(text: string) {
+  return !/^[\s\p{P}\u200b-\u200d\ufeff]+$/u.test(text);
+}
+
 export type HintCluster = {
   tokens: Token[];
   marginWidth: number;
@@ -154,7 +176,7 @@ export function clusterHintLines(
       afterWhitespace = false;
       continue;
     }
-    if (/^\s+$/.test(token.text) && !token.hint) {
+    if (/^\s+$/.test(token.text) && !token.hintGroupKey) {
       appendTrailingSpace(token);
       continue;
     }

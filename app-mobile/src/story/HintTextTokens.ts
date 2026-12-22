@@ -139,10 +139,15 @@ export function buildHintTextTokens({
     const hintGroupKey = translation
       ? `hint:${hint.rangeFrom}:${hint.rangeTo}:${hint.hintIndex}`
       : undefined;
+    // Keep the phrase grouped for layout, but don't expose its translation
+    // or pronunciation through a partly revealed word.
+    const masked =
+      entry &&
+      getOverlap(hint.rangeFrom, hint.rangeTo + 1, entry.start, entry.end);
     pushRun(
       hint.rangeFrom,
       hint.rangeTo + 1,
-      translation ? { translation, pronunciation } : undefined,
+      translation && !masked ? { translation, pronunciation } : undefined,
       hintGroupKey,
     );
     textPos = hint.rangeTo + 1;

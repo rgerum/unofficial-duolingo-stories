@@ -58,27 +58,26 @@
     background-repeat: repeat-x;
   }
 
-  /* Inset the dots once per translation, without moving the glyphs. */
+  /* Clone the background on every wrapped fragment. Only inset the
+     bottom strip so adjacent hints stay distinct without moving text. */
   .story-hint-underline {
-    position: relative;
-    isolation: isolate;
-  }
-
-  .story-hint-underline::before {
-    content: "";
-    position: absolute;
-    inset-inline: min(0.23em, 18%);
-    bottom: 0;
-    height: 3px;
-    z-index: -1;
-    pointer-events: none;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    mask-image: linear-gradient(black, black), linear-gradient(black, black);
+    mask-repeat: no-repeat;
+    mask-position: top, bottom;
+    mask-size:
+      100% calc(100% - 3px),
+      max(64%, 100% - 0.32em) 3px;
     background-repeat: round no-repeat;
-    background-image: radial-gradient(
-      circle,
+    /* Center dots at tile joins so clipping the two ends leaves whole dots. */
+    --dot-stops:
       var(--story-hint-underline, var(--underline-dashed)) 1px,
-      transparent 1.4px
-    );
-    background-size: 7px 3px;
+      transparent 1.4px;
+    background-image:
+      radial-gradient(circle at left, var(--dot-stops)),
+      radial-gradient(circle at right, var(--dot-stops));
+    background-size: min(7px, 50%) 3px;
   }
 
   .story-challenge-blank {

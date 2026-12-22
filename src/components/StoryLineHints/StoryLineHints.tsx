@@ -211,6 +211,7 @@ function StoryLineHints({
         ? "editor"
         : true
       : undefined;
+    const text = visibleContent.text.substring(start, end);
     const style: CSSProperties = {};
     if (audioRange && audioRange < start) style.opacity = 0.5;
 
@@ -220,7 +221,10 @@ function StoryLineHints({
           "select-text",
           is_hidden
             ? "story-challenge-blank"
-            : !groupHint && was_hidden_for_challenge && "story-hint-underline",
+            : !groupHint &&
+                was_hidden_for_challenge &&
+                /[^\s\p{P}\u200b-\u200d\ufeff]/u.test(text) &&
+                "story-hint-underline",
           is_hidden === true && "select-none text-transparent",
           is_hidden === "editor" && "opacity-70",
         )}
@@ -232,7 +236,7 @@ function StoryLineHints({
         }
         aria-hidden={is_hidden === true ? true : undefined}
       >
-        {visibleContent.text.substring(start, end)}
+        {text}
       </span>,
     ];
     if (is_hidden === true && !gapPlaceholderAdded) {
@@ -243,7 +247,7 @@ function StoryLineHints({
         </span>,
       );
     }
-    if (visibleContent.text.substring(start, end).indexOf("\n") !== -1)
+    if (text.includes("\n"))
       returns.push(<br key={start + " " + end + " br"} />);
     // add the span and optionally add a line break
     return returns;
@@ -279,7 +283,8 @@ function StoryLineHints({
 
     // add the text with the hint
     const hintEnd = hint.rangeTo + 1;
-    const is_hidden = !editor && overlaps(hint.rangeFrom, hintEnd, hiddenRange);
+    const masked = overlaps(hint.rangeFrom, hintEnd, hiddenRange);
+    const is_hidden = !editor && masked;
     const hint_translation = visibleContent.hints?.[hint.hintIndex];
     const hint_pronunciation =
       visibleContent.hints_pronunciation?.[hint.hintIndex];
@@ -288,7 +293,7 @@ function StoryLineHints({
     const isInteractive =
       focusableHints && !is_hidden && !showTrans && has_translation_hint;
     const was_hidden_for_challenge = wasHidden(hint.rangeFrom, hintEnd);
-    const groupHint = !showTrans && has_translation_hint && !is_hidden;
+    const groupHint = !showTrans && has_translation_hint && !masked;
     const pieces = addSplitWord(hint.rangeFrom, hintEnd, groupHint);
     const words = groupHint ? (
       <span className="story-hint-underline">{pieces}</span>
