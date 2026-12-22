@@ -1,4 +1,4 @@
-import { Play } from "lucide-react";
+import { Languages, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Clip } from "../story";
 
@@ -23,6 +23,9 @@ export default function InteractiveLine({
   const [highlight, setHighlight] = useState(0);
   const [translated, setTranslated] = useState(false);
   const targets = glosses ? clip.glosses : clip.phrases;
+  const translationLabel = translated
+    ? "Hide English translation"
+    : "Show English translation";
   const translation = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (translated && expanded)
@@ -156,11 +159,13 @@ export default function InteractiveLine({
             <span className="text-[var(--text-color-dim)]">Sample glosses</span>
             <button
               type="button"
-              className="min-h-8 cursor-pointer font-bold text-[var(--link-blue)]"
+              className="inline-flex size-10 cursor-pointer items-center justify-center rounded-xl text-[var(--link-blue)] hover:bg-[color-mix(in_srgb,var(--link-blue)_10%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--link-blue)_16%,transparent)]"
+              aria-label={translationLabel}
+              title={translationLabel}
               aria-expanded={translated}
               onClick={() => setTranslated(!translated)}
             >
-              {translated ? "Hide English" : "English"}
+              <Languages size={21} aria-hidden="true" />
             </button>
           </span>
           {translated && (
