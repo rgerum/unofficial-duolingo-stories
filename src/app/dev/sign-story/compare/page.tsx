@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  Languages,
   MousePointerClick,
   MessageCircle,
   PanelTop,
@@ -13,6 +14,13 @@ export const metadata = {
 };
 
 const versions = [
+  {
+    href: "/dev/sign-story/glosses",
+    icon: Languages,
+    name: "Sample glosses",
+    description:
+      "Tap a gloss to replay it or reveal the English sentence. The labels and timings are illustrative.",
+  },
   {
     href: "/dev/sign-story/interactive",
     icon: MousePointerClick,

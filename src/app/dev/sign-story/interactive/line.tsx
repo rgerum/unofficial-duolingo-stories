@@ -4,12 +4,14 @@ import type { Clip } from "../story";
 
 export default function InteractiveLine({
   clip,
+  glosses,
   src,
   expanded,
   request,
   onReplay,
 }: {
   clip: Clip;
+  glosses: boolean;
   src: string;
   expanded: boolean;
   request?: { phrase?: number };
@@ -19,8 +21,10 @@ export default function InteractiveLine({
   const [playing, setPlaying] = useState(false);
   const [slow, setSlow] = useState(false);
   const [highlight, setHighlight] = useState(0);
+  const [translated, setTranslated] = useState(false);
+  const targets = glosses ? clip.glosses : clip.phrases;
   const phrase = request?.phrase;
-  const range = phrase === undefined ? clip : clip.phrases[phrase];
+  const range = phrase === undefined ? clip : targets[phrase];
 
   useEffect(() => {
     const video = ref.current;
@@ -35,8 +39,7 @@ export default function InteractiveLine({
         return;
       }
       const current =
-        phrase ??
-        clip.phrases.findLastIndex((p) => p.start <= video.currentTime);
+        phrase ?? targets.findLastIndex((p) => p.start <= video.currentTime);
       if (current !== last) {
         last = current;
         setHighlight(current);
@@ -58,7 +61,7 @@ export default function InteractiveLine({
       video.removeEventListener("seeked", start);
       video.pause();
     };
-  }, [clip, expanded, request, phrase, range]);
+  }, [targets, expanded, request, phrase, range]);
 
   function toggle() {
     const v = ref.current;
@@ -104,7 +107,7 @@ export default function InteractiveLine({
           <Play size={20} fill="currentColor" />
         </button>
         <span className="min-w-0 leading-8">
-          {clip.phrases.map(({ start, text }, i) => (
+          {targets.map(({ start, text }, i) => (
             <span key={start}>
               {i > 0 ? " " : null}
               <button
@@ -139,6 +142,26 @@ export default function InteractiveLine({
           </button>
         )}
       </span>
+      {glosses && expanded && (
+        <>
+          <span className="mt-1 flex items-center justify-between gap-2 text-sm">
+            <span className="text-[var(--text-color-dim)]">Sample glosses</span>
+            <button
+              type="button"
+              className="min-h-8 cursor-pointer font-bold text-[var(--link-blue)]"
+              aria-expanded={translated}
+              onClick={() => setTranslated(!translated)}
+            >
+              {translated ? "Hide English" : "English"}
+            </button>
+          </span>
+          {translated && (
+            <span className="block border-t border-[var(--header-border)] pt-2 text-base">
+              {clip.line}
+            </span>
+          )}
+        </>
+      )}
     </>
   );
 }

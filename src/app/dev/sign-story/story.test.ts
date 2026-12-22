@@ -26,3 +26,17 @@ test("the question about the keys has a separate replay target for keys", () => 
     line.phrases.some((p) => p.text === "keys?" && p.start > line.start),
   );
 });
+
+test("sample gloss intervals cover each signed line independently of English", () => {
+  for (const step of steps) {
+    if (!("speaker" in step)) continue;
+    let cursor = step.start;
+    for (const gloss of step.glosses) {
+      assert.equal(gloss.start, cursor);
+      assert.ok(gloss.end > cursor);
+      assert.match(gloss.text, /^[A-Z-]+$/);
+      cursor = gloss.end;
+    }
+    assert.equal(cursor, step.end);
+  }
+});

@@ -183,7 +183,7 @@ function Player({
 
 type Playback = {
   selected?: Clip;
-  interactive: boolean;
+  interactive: boolean | "glosses";
   request?: { clip: Clip; index: number; phrase?: number };
   play: (clip: Clip, phrase?: number) => void;
   src: string;
@@ -200,6 +200,7 @@ function SignedLine({ clip, children }: { clip: Clip; children: ReactNode }) {
   if (playback.interactive)
     return (
       <InteractiveLine
+        glosses={playback.interactive === "glosses"}
         clip={clip}
         src={src}
         expanded={selected === clip}
@@ -274,7 +275,7 @@ function VideoLayout({
   children: ReactNode;
   src: string;
   pinned: boolean;
-  interactive: boolean;
+  interactive: boolean | "glosses";
   index: number;
   right: boolean;
 }) {
@@ -341,7 +342,7 @@ export default function SignStory({
   interactive = false,
 }: {
   pinned?: boolean;
-  interactive?: boolean;
+  interactive?: boolean | "glosses";
 }) {
   const [src, setSrc] = useState("");
   const [loading, setLoading] = useState(true);

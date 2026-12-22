@@ -9,24 +9,39 @@ type Cue = [
   text: string,
   splits?: [wordOffset: number, time: number][],
 ];
+type Target = { start: number; end: number; text: string };
 export type Clip = {
   speaker: string;
   start: number;
   end: number;
   line: string;
   cues: Cue[];
-  phrases: { start: number; end: number; text: string }[];
+  phrases: Target[];
+  glosses: Target[];
 };
 
 // Cue times are absolute seconds in the recording. Keep the transcript and
 // the subtitle text together so the two views always use the same wording.
-function clip(speaker: string, end: number, first: Cue, ...rest: Cue[]): Clip {
+// Illustrative labels only. The sign order and intervals are independent
+// of the English subtitle splits and need review by the signer.
+function clip(
+  speaker: string,
+  end: number,
+  signs: [start: number, label: string][],
+  first: Cue,
+  ...rest: Cue[]
+): Clip {
   const cues = [first, ...rest];
   return {
     speaker,
     start: first[0],
     end,
     cues,
+    glosses: signs.map(([start, text], i) => ({
+      start,
+      text,
+      end: signs[i + 1]?.[0] ?? end,
+    })),
     phrases: cues.flatMap(([start, text, splits = []], i) => {
       const words = text.split(" ");
       const boundaries: [number, number][] = [
@@ -48,10 +63,26 @@ type Question = { prompt: string; answers: string[]; correct: number };
 // Sample script from database/stories/es-en-o/1_1_es-en-buenos-dias.txt.
 // These are draft scene boundaries and roles, pending review by the signer.
 export const steps: (Clip | Question)[] = [
-  clip("Vikram", 4.7, [0, "Good morning,"], [2.3, "Priti!"]),
+  clip(
+    "Vikram",
+    4.7,
+    [
+      [0, "GOOD-MORNING"],
+      [2.3, "PRITI"],
+    ],
+    [0, "Good morning,"],
+    [2.3, "Priti!"],
+  ),
   clip(
     "Priti",
     13,
+    [
+      [4.7, "GOOD-MORNING"],
+      [7.1, "DARLING"],
+      [8.9, "MY"],
+      [10.1, "KEY"],
+      [11.7, "WHERE"],
+    ],
     [4.7, "Good morning, darling.", [[2, 7.1]]],
     [
       8.9,
@@ -67,10 +98,26 @@ export const steps: (Clip | Question)[] = [
     answers: ["Yes, that’s right.", "No, that’s wrong."],
     correct: 0,
   },
-  clip("Vikram", 19.6, [13, "Your keys?", [[1, 15.1]]]),
+  clip(
+    "Vikram",
+    19.6,
+    [
+      [13, "YOUR"],
+      [15.1, "KEY"],
+    ],
+    [13, "Your keys?", [[1, 15.1]]],
+  ),
   clip(
     "Priti",
     29,
+    [
+      [19.6, "I"],
+      [20.5, "WORK"],
+      [22, "GO"],
+      [23.7, "CAR"],
+      [25, "KEY"],
+      [26.5, "NEED"],
+    ],
     [
       19.6,
       "I need my car keys",
@@ -84,6 +131,13 @@ export const steps: (Clip | Question)[] = [
   clip(
     "Vikram",
     38.7,
+    [
+      [29, "PRITI"],
+      [31, "YOUR"],
+      [32, "KEY"],
+      [33.6, "TABLE"],
+      [36, "HERE"],
+    ],
     [29, "Priti!"],
     [
       31,
@@ -98,24 +152,49 @@ export const steps: (Clip | Question)[] = [
   clip(
     "Priti",
     44,
+    [
+      [38.7, "SORRY"],
+      [40, "DARLING"],
+      [41, "I"],
+      [42, "TIRED"],
+    ],
     [38.7, "Sorry, darling.", [[1, 40]]],
     [41, "I’m so tired!"],
   ),
   clip(
     "Vikram",
     47.6,
+    [
+      [44, "COFFEE"],
+      [45.6, "YOU"],
+      [46.2, "WANT"],
+    ],
     [44, "Do you want"],
     [45.6, "some coffee?", [[1, 46.2]]],
   ),
   clip(
     "Priti",
     54,
+    [
+      [47.6, "YES"],
+      [48.6, "THANK-YOU"],
+      [50, "SUGAR"],
+      [51.9, "WHERE"],
+    ],
     [47.6, "Yes, thanks."],
     [50, "Where’s the sugar?", [[2, 51.9]]],
   ),
   clip(
     "Priti",
     65.5,
+    [
+      [54, "OH"],
+      [55.5, "HERE"],
+      [57.7, "YUCK"],
+      [59.5, "SUGAR"],
+      [61, "NOT"],
+      [62.7, "SALT"],
+    ],
     [54, "Oh, here it is."],
     [57.7, "Yuck!"],
     [59.5, "This isn’t sugar.", [[2, 61]]],
@@ -124,6 +203,12 @@ export const steps: (Clip | Question)[] = [
   clip(
     "Vikram",
     71.3,
+    [
+      [65.5, "PRITI"],
+      [67.2, "YOU"],
+      [68.3, "REALLY"],
+      [69.2, "TIRED"],
+    ],
     [65.5, "Priti,"],
     [67.2, "you really are tired!", [[3, 69.2]]],
   ),
