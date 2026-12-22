@@ -99,11 +99,13 @@ export function buildMeasurementItems(
 
 export function buildComputedSegments({
   lineLayouts,
+  clipsTrailingSpaces = false,
   measurementSegments,
   segmentWidths,
   textLayout,
 }: {
   lineLayouts: NativeLineLayout[];
+  clipsTrailingSpaces?: boolean;
   measurementSegments: NativeSegment[];
   segmentWidths: Record<string, number>;
   textLayout: NativeTextLayout;
@@ -158,14 +160,16 @@ export function buildComputedSegments({
     const last = rects[end - 1];
     const measured = last.x + last.width - origin;
     const nativeWidth = line.width - (origin - textLayout.x - line.x);
-    // Native line metrics may include trailing spaces. Use whichever
-    // convention is closest to the measured text advance.
+    // Both platforms include the trailing advance. iOS caps it at the
+    // container edge, so only correct drift outside the possible range.
     const trailing = textLayout.x + cursor - last.x - last.width;
-    const target =
-      Math.abs(nativeWidth - trailing - measured) <
-      Math.abs(nativeWidth - measured)
-        ? nativeWidth - trailing
-        : nativeWidth;
+    const clipped =
+      clipsTrailingSpaces &&
+      end < rects.length &&
+      line.width >= textLayout.width;
+    const target = clipped
+      ? Math.max(nativeWidth - trailing, Math.min(measured, nativeWidth))
+      : nativeWidth - trailing;
     if (measured <= 0 || target <= 0) continue;
     const scale = target / measured;
     for (let i = start; i < end; i++) {

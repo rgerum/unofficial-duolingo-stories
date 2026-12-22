@@ -890,6 +890,7 @@ function NativeHintText({
   const computedSegments = React.useMemo(
     () =>
       buildComputedSegments({
+        clipsTrailingSpaces: Platform.OS === "ios",
         lineLayouts,
         measurementSegments,
         segmentWidths,

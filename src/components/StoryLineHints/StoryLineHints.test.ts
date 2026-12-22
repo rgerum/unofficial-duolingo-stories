@@ -165,3 +165,19 @@ test("the editor preview never layers hint dots over a solid answer blank", () =
   assert.match(html, /story-challenge-blank/);
   assert.doesNotMatch(html, /story-hint-underline/);
 });
+
+test("single-letter hints keep their dot area with or without combining marks", () => {
+  for (const text of ["ا", "اَ", "اِ", "اُ", "𠀀"]) {
+    const html = renderToStaticMarkup(
+      React.createElement(StoryLineHints, {
+        content: {
+          text,
+          hintMap: [{ rangeFrom: 0, rangeTo: text.length - 1, hintIndex: 0 }],
+          hints: ["letter"],
+        },
+      }),
+    );
+    assert.match(html, /story-hint-underline/);
+    assert.doesNotMatch(html, /story-hint-inset/);
+  }
+});

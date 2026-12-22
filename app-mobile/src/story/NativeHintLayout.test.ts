@@ -72,9 +72,15 @@ test.each([
   },
 );
 
-test.each([48, 58])(
-  "keeps audio fixed when Thai line width %i may include a trailing space",
-  (width) => {
+test.each([
+  [58, 80, false, 9],
+  [58, 80, true, 9],
+  [54, 54, true, 10],
+  [54, 54, false, 7],
+  [48, 48, true, 9],
+] as const)(
+  "keeps the audio prefix fixed for Thai width %i in a %i container (clips spaces: %s)",
+  (width, containerWidth, clipsTrailingSpaces, advance) => {
     const text = "A กข ";
     const measurementSegments = buildNativeSegments(
       buildHintTextTokens({ content: { text, hintMap: [] }, showHints: true }),
@@ -88,10 +94,11 @@ test.each([48, 58])(
       ]),
     );
     const rects = buildComputedSegments({
+      clipsTrailingSpaces,
       lineLayouts: [
         {
           text,
-          x: 5,
+          x: 0,
           y: 0,
           width,
           height: 32,
@@ -103,14 +110,14 @@ test.each([48, 58])(
       ],
       measurementSegments,
       segmentWidths,
-      textLayout: { x: 10, y: 0, width, height: 32 },
+      textLayout: { x: 15, y: 0, width: containerWidth, height: 32 },
     });
     expect(rects.map((r) => [r.x, r.width])).toEqual([
       [15, 20],
       [35, 10],
-      [45, 9],
-      [54, 9],
-      [63, 10],
+      [45, advance],
+      [45 + advance, advance],
+      [45 + 2 * advance, 10],
     ]);
   },
 );

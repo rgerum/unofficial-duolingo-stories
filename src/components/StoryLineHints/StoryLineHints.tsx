@@ -278,13 +278,14 @@ function StoryLineHints({
     const was_hidden_for_challenge = wasHidden(hint.rangeFrom, hintEnd);
     const groupHint = !showTrans && has_translation_hint && !masked;
     const pieces = addSplitWord(hint.rangeFrom, hintEnd, groupHint);
+    // A combining mark does not add a second letter's advance. Keep the
+    // full dot area for narrow hints such as Arabic alef with a vowel mark.
+    const inset = /\P{M}\p{M}*\P{M}/u.test(
+      visibleContent.text.slice(hint.rangeFrom, hintEnd),
+    );
     const words = groupHint ? (
       <span className="story-hint-underline">
-        {hintEnd - hint.rangeFrom > 1 ? (
-          <span className="story-hint-inset">{pieces}</span>
-        ) : (
-          pieces
-        )}
+        {inset ? <span className="story-hint-inset">{pieces}</span> : pieces}
       </span>
     ) : (
       pieces
