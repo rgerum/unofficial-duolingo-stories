@@ -109,9 +109,11 @@ export default function InteractiveLine({
               {i > 0 ? " " : null}
               <button
                 type="button"
-                aria-current={expanded && highlight === i ? "true" : undefined}
+                aria-current={
+                  expanded && playing && highlight === i ? "true" : undefined
+                }
                 onClick={() => onReplay(i)}
-                className="max-w-full cursor-pointer rounded-md text-left underline decoration-dotted decoration-[var(--underline-dashed)] underline-offset-4 hover:text-[var(--link-blue)] aria-current:bg-[color-mix(in_srgb,var(--link-blue)_12%,transparent)] aria-current:text-[var(--link-blue)] aria-current:no-underline"
+                className="max-w-full cursor-pointer rounded-md text-left underline decoration-dotted decoration-[var(--underline-dashed)] underline-offset-4 hover:decoration-solid aria-current:bg-[color-mix(in_srgb,var(--link-blue)_12%,transparent)] aria-current:text-[var(--link-blue)] aria-current:no-underline"
               >
                 {text}
               </button>
