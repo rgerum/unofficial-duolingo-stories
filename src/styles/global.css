@@ -81,6 +81,7 @@
   .story-hint-underline:has(> .story-hint-inset) {
     --hint-inset: 4px;
     padding-inline: var(--hint-inset);
+    padding-bottom: 0;
     background-origin: content-box;
     background-clip: content-box;
     /* Move the dot strip below the baseline while keeping the text in place. */
