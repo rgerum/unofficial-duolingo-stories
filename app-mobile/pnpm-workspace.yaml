@@ -27,6 +27,8 @@ minimumReleaseAgeExclude:
   - better-auth@1.7.27
   - ws@7.5.15
   - ws@8.23.2
+  - node-forge@1.6.0
 overrides:
+  node-forge@>=1 <1.6.0: ^1.6.0
   ws@>=7 <7.5.15: ^7.5.15
   ws@>=8 <8.23.2: ^8.23.2
