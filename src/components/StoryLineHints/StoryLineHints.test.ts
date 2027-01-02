@@ -122,6 +122,13 @@ test("each translation gets one inset underline, including multiword hints", () 
     }),
   );
   assert.equal(html.match(/story-hint-underline/g)?.length, 2);
+  // The outer and inner margins must cancel out around the dot layer.
+  assert.equal(
+    html.match(
+      /class="story-hint-inset-area"><span class="story-hint-underline"><span class="story-hint-inset">/g,
+    )?.length,
+    2,
+  );
   assert.match(
     html,
     /class="story-hint-inset"><span[^>]*>New<\/span><span[^>]*> <\/span><span[^>]*>York<\/span><\/span>/,

@@ -283,12 +283,16 @@ function StoryLineHints({
     const inset = /\P{M}\p{M}*\P{M}/u.test(
       visibleContent.text.slice(hint.rangeFrom, hintEnd),
     );
-    const words = groupHint ? (
-      <span className="story-hint-underline">
-        {inset ? <span className="story-hint-inset">{pieces}</span> : pieces}
+    const words = !groupHint ? (
+      pieces
+    ) : inset ? (
+      <span className="story-hint-inset-area">
+        <span className="story-hint-underline">
+          <span className="story-hint-inset">{pieces}</span>
+        </span>
       </span>
     ) : (
-      pieces
+      <span className="story-hint-underline">{pieces}</span>
     );
     const word_content =
       hint_pronunciation && !is_hidden ? (
